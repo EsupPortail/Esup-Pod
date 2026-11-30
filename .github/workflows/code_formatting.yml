@@ -6,11 +6,16 @@ on:
     branches: [master, develop, main, dev_v4]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   code-formatting:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@master
+        with:
+          persist-credentials: false
 
       - name: set git config
         run: |

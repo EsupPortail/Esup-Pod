@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Esup-Pod\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-05-28 17:23+0200\n"
+"POT-Creation-Date: 2026-11-18 15:02+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: obado <bado@unice.fr>\n"
 "Language-Team: \n"
@@ -25,6 +25,7 @@ msgid "No description"
 msgstr "Aucune description"
 
 #: pod/ai_enhancement/static/ai_enhancement/js/enrich-form.js
+#: pod/video/static/js/video_upload.js
 msgid "An error has occurred. Please try later."
 msgstr "Une erreur est survenue. Merci d’essayer plus tard."
 
@@ -46,6 +47,7 @@ msgstr "Le formulaire ne peut pas être récupéré."
 #: pod/chapter/static/js/chapters.js pod/completion/static/js/completion.js
 #: pod/enrichment/static/js/enrichment.js pod/main/static/js/main.js
 #: pod/podfile/static/podfile/js/filewidget.js
+#: pod/video/static/js/video_upload.js
 msgid "You are no longer authenticated. Please log in again."
 msgstr "Vous n’êtes plus authentifié. Veuillez vous reconnecter."
 
@@ -444,8 +446,9 @@ msgstr "Pas de diffuseur pour ce bâtiment"
 msgid "An error occurred during broadcasters loading…"
 msgstr "Une erreur s’est produite lors du chargement des diffuseurs…"
 
-#: pod/live/static/js/filter_aside_event_list.js
+#: pod/live/static/js/filter_aside_event_list.js pod/main/static/js/infinite.js
 #: pod/playlist/static/playlist/js/filter-aside-playlist-list-refresh.js
+#: pod/playlist/static/playlist/js/utils-playlist.js
 #: pod/video/static/js/filter_aside_video_list_refresh.js
 #: pod/video/static/js/video_category.js
 msgid "An Error occurred while processing."
@@ -592,9 +595,21 @@ msgstr "Sauvegarder votre réorganisation"
 msgid "Save"
 msgstr "Sauvegarder"
 
-#: pod/playlist/static/playlist/js/video-favorites-remove-card.js
-msgid "Network response was not ok."
-msgstr "La réponse du réseau n’était pas correcte."
+#: pod/playlist/static/playlist/js/utils-playlist.js
+msgid "Remove from favorite"
+msgstr "Retirer des favoris"
+
+#: pod/playlist/static/playlist/js/utils-playlist.js
+msgid "Add in favorite"
+msgstr "Ajouter aux favoris"
+
+#: pod/playlist/static/playlist/js/utils-playlist.js
+msgid "Remove the video from this playlist"
+msgstr "Supprimer la vidéo de cette liste de lecture"
+
+#: pod/playlist/static/playlist/js/utils-playlist.js
+msgid "Add the video in this playlist"
+msgstr "Ajouter la vidéo à cette liste de lecture"
 
 #: pod/podfile/static/podfile/js/filewidget.js
 #: pod/video/static/js/change_video_owner.js
@@ -851,6 +866,14 @@ msgid "Cancel"
 msgstr "Annuler"
 
 #: pod/video/static/js/comment-script.js
+msgid "Not voted"
+msgstr "Non voté"
+
+#: pod/video/static/js/comment-script.js
+msgid "Voted"
+msgstr "Voté"
+
+#: pod/video/static/js/comment-script.js
 #, javascript-format
 msgid "%s <span class=\"d-none d-md-inline\">vote</span>"
 msgid_plural "%s <span class=\"d-none d-md-inline\">votes</span>"
@@ -1084,6 +1107,25 @@ msgstr "Ajouts en favoris total depuis la création"
 msgid "Slug"
 msgstr "Titre court"
 
+#: pod/video/static/js/video_upload.js
+msgid "Uploading…"
+msgstr "Envoi en cours…"
+
+#: pod/video/static/js/video_upload.js
+msgid "Checking your upload…"
+msgstr "Vérification de votre envoi…"
+
+#: pod/video/static/js/video_upload.js
+msgid ""
+"Unable to confirm the upload. Check your dashboard before uploading the file "
+"again."
+msgstr ""
+"Impossible de confirmer l’envoi. Vérifiez votre tableau de bord avant "
+"d’envoyer à nouveau le fichier."
+
+#~ msgid "Network response was not ok."
+#~ msgstr "La réponse du réseau n’était pas correcte."
+
 #~ msgid "Please enter a correct image."
 #~ msgstr "Veuillez joindre une image."
 
@@ -1098,3 +1140,37 @@ msgstr "Titre court"
 
 #~ msgid "Long answer"
 #~ msgstr "Réponse longue"
+
+#~ msgid "Retry"
+#~ msgstr "Réessayer"
+
+#~ msgid "Upload interrupted. Retrying automatically…"
+#~ msgstr "Envoi interrompu. Nouvelle tentative automatique…"
+
+#~ msgid "Upload interrupted. Check your connection and click Retry."
+#~ msgstr ""
+#~ "Envoi interrompu. Vérifiez votre connexion et cliquez sur Réessayer."
+
+#~ msgid ""
+#~ "The server rejected the upload. Please select the file again or contact "
+#~ "support."
+#~ msgstr ""
+#~ "Le serveur a refusé l’envoi. Sélectionnez à nouveau le fichier ou "
+#~ "contactez l’assistance."
+
+#~ msgid "The selected file is empty. Please choose another file."
+#~ msgstr "Le fichier sélectionné est vide. Veuillez choisir un autre fichier."
+
+#~ msgid "Preparing your file…"
+#~ msgstr "Préparation de votre fichier…"
+
+#~ msgid "Your file is ready to upload."
+#~ msgstr "Votre fichier est prêt à être envoyé."
+
+#~ msgid "You must accept the necessary authorizations to continue."
+#~ msgstr ""
+#~ "Vous devez confirmer disposer des autorisations nécessaires pour "
+#~ "continuer."
+
+#~ msgid "Upload a media file first."
+#~ msgstr "Sélectionnez d’abord un fichier multimédia."
