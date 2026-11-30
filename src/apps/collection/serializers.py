@@ -10,6 +10,7 @@ from src.apps.collection.models import (
     Channel,
     Favorite,
     Homepage,
+    HomepageItem,
     Playlist,
     PlaylistItem,
     Theme,
@@ -222,24 +223,54 @@ class FavoriteSerializer(serializers.ModelSerializer):
         read_only_fields = ["user", "added_at"]
 
 
-class HomepageSerializer(serializers.ModelSerializer):
-    """Serializer for Homepage model."""
+
+
+class HomepageItemSerializer(serializers.ModelSerializer):
+    """Serializer for HomepageItem model."""
 
     video = serializers.PrimaryKeyRelatedField(
         queryset=Video.objects.filter(status=Video.Status.PUBLISHED)
     )
 
     class Meta:
+        """HomepageItemSerializer metadata."""
+
+        model = HomepageItem
+        fields = ["id", "homepage", "video"]
+        read_only_fields = ["id"]
+
+    def validate(self, data):
+        """Prevent adding the same video twice to the same homepage."""
+        homepage = data.get("homepage") or getattr(self.instance, "homepage", None)
+        video = data.get("video") or getattr(self.instance, "video", None)
+
+        if homepage and video:
+            qs = HomepageItem.objects.filter(homepage=homepage, video=video)
+            if self.instance:
+                qs = qs.exclude(pk=self.instance.pk)
+            if qs.exists():
+                raise serializers.ValidationError(
+                    {"video": "This video is already selected for this homepage."}
+                )
+
+        return data
+
+
+class HomepageSerializer(serializers.ModelSerializer):
+    """Serializer for Homepage model."""
+
+    items = serializers.SerializerMethodField()
+
+    class Meta:
         """HomepageSerializer metadata."""
 
         model = Homepage
-        fields = ["id", "video", "is_active"]
-        read_only_fields = ["id", "is_active"]
+        fields = ["id", "title", "slug", "items"]
+        read_only_fields = ["id"]
 
-    def validate_video(self, video):
-        """Prevent adding a video that is already selected for the homepage."""
-        if Homepage.objects.filter(video=video).exists():
-            raise serializers.ValidationError(
-                "This video is already selected for the homepage."
-            )
-        return video
+    def get_items(self, obj):
+        """Return active items linked to published videos."""
+        active_items = obj.items.filter(
+            video__status=Video.Status.PUBLISHED,
+        ).select_related("video")
+        return HomepageItemSerializer(active_items, many=True).data

@@ -14,6 +14,7 @@ from .models import (
     ThemeItem,
 )
 from src.apps.video.models import Video
+from .models.Homepage import HomepageItem
 
 
 class ThemeItemInline(admin.TabularInline):
@@ -111,15 +112,25 @@ class FavoriteAdmin(admin.ModelAdmin):
     date_hierarchy = "added_at"
 
 
+class HomepageItemInline(admin.TabularInline):
+    model = HomepageItem
+    extra = 1
+
 @admin.register(Homepage)
 class HomepageAdmin(admin.ModelAdmin):
-    """Admin configuration for homepage."""
-
-    list_display = ("video", "is_active")
-    list_filter = ("is_active",)
+    """Admin configuration for Homepage."""
+    list_display = ("title", "slug")
+    prepopulated_fields = {"slug": ("title",)}
+    inlines = [HomepageItemInline]
 
     def formfield_for_foreignkey(self, db_field, request, **kwargs):
-        """Only offer published videos for homepage selection."""
+        """Only published videos."""
         if db_field.name == "video":
             kwargs["queryset"] = Video.objects.filter(status=Video.Status.PUBLISHED)
         return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
+@admin.register(HomepageItem)
+class HomepageItemAdmin(admin.ModelAdmin):
+    """Admin configuration for HomepageItem (video in a homepage)."""
+    list_display = ("homepage", "video")
+    raw_id_fields = ("homepage", "video")

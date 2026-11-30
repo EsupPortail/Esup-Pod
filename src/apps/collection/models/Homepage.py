@@ -7,16 +7,43 @@ from src.apps.video.models import Video
 
 
 class Homepage(models.Model):
-    """Model to store configuration for frontend homepage."""
+    """Model to store configuration for homepage."""
 
-    video = models.ForeignKey(
-        Video, on_delete=models.CASCADE, related_name="homepage_videos"
-    )
-    is_active = models.BooleanField(default=True)
+    title = models.CharField(max_length=255)
+    slug = models.SlugField(max_length=255, unique=True)
 
     class Meta:
         """Homepage metadata."""
 
         verbose_name = "Homepage"
         verbose_name_plural = "Homepages"
+
+    def __str__(self):
+        return self.title
+
+
+class HomepageItem(models.Model):
+    """Join table between Homepage and Video."""
+
+    homepage = models.ForeignKey(
+        Homepage, on_delete=models.CASCADE, related_name="items"
+    )
+    video = models.ForeignKey(
+        Video, on_delete=models.CASCADE, related_name="homepage_items"
+    )
+
+    class Meta:
+        """HomepageItem metadata."""
+
+        verbose_name = "Homepage Item"
+        verbose_name_plural = "Homepage Items"
         ordering = ["id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["homepage", "video"],
+                name="unique_video_per_homepage",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.homepage} - {self.video}"

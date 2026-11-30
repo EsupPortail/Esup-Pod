@@ -20,6 +20,7 @@ from src.apps.collection.models import (
     Channel,
     Favorite,
     Homepage,
+    HomepageItem,
     Playlist,
     PlaylistItem,
     Theme,
@@ -33,6 +34,7 @@ from src.apps.collection.serializers import (
     ChannelSerializer,
     FavoriteSerializer,
     HomepageSerializer,
+    HomepageItemSerializer,
     PlaylistSerializer,
     ThemeSerializer,
 )
@@ -425,53 +427,123 @@ class FavoriteViewSet(viewsets.ModelViewSet):
 
 @extend_schema_view(
     list=extend_schema(
-        summary="List homepage videos",
-        description="Returns the videos currently visible on the homepage.",
+        summary="List homepages",
+        description="Returns available homepages with their active visible videos.",
     ),
     retrieve=extend_schema(
-        summary="Retrieve a homepage entry",
-        description="Returns a specific homepage configuration.",
+        summary="Retrieve a homepage",
+        description="Returns a specific homepage configuration and its items.",
     ),
     create=extend_schema(
-        summary="Add a homepage video",
-        description="Adds a published video to the homepage.",
+        summary="Create a homepage",
+        description="Creates a new homepage configuration.",
     ),
     update=extend_schema(
-        summary="Update a homepage entry",
+        summary="Update a homepage",
         description="Fully updates a homepage configuration.",
     ),
     partial_update=extend_schema(
-        summary="Partially update a homepage entry",
-        description="Updates one or more properties of a homepage configuration.",
+        summary="Partially update a homepage",
+        description="Updates one or more fields of a homepage configuration.",
     ),
     destroy=extend_schema(
-        summary="Remove a homepage video",
-        description="Permanently removes a video from the homepage.",
+        summary="Delete a homepage",
+        description="Permanently deletes a homepage configuration.",
     ),
 )
 class HomepageViewSet(viewsets.ModelViewSet):
-    """List homepage videos and let staff manage their homepage membership."""
+    """Manage homepages and expose their active visible items."""
 
     serializer_class = HomepageSerializer
+    lookup_field = "slug"
 
     def get_permissions(self):
-        """Allow public reads and restrict homepage changes to staff."""
-        if self.action in ("create", "update", "partial_update", "destroy"):
+        """Allow public reads and restrict homepage and video changes to staff."""
+        if self.action in (
+            "create",
+            "update",
+            "partial_update",
+            "destroy",
+            "add_video",
+            "remove_video",
+        ):
             return [permissions.IsAdminUser()]
         return [permissions.AllowAny()]
 
     def get_queryset(self):
-        """Return published entries for listing and all entries for staff removal."""
-        if self.action in ("retrieve", "update", "partial_update", "destroy"):
-            return Homepage.objects.all()
-
-        visible_videos = Video.objects.visible_for(self.request.user)
+        """Return homepages prefetched with items and videos."""
         return (
-            Homepage.objects.filter(
-                is_active=True,
-                video__in=visible_videos,
-                video__status=Video.Status.PUBLISHED,
-            )
-            .select_related("video")
+            Homepage.objects.prefetch_related("items", "items__video")
             .order_by("id")
         )
+
+    @extend_schema(
+        summary="Add a video to a homepage",
+        description="Attaches a published video (by ID) to the homepage identified by slug.",
+        responses={201: HomepageItemSerializer},
+        request={
+            "application/json": {
+                "type": "object",
+                "properties": {
+                    "video": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "description": "ID of the published video to add.",
+                    }
+                },
+                "required": ["video"],
+            }
+        },
+    )
+    @action(detail=True, methods=["post"], url_path="add_video")
+    def add_video(self, request, slug=None):
+        """Attach a video (by ID) to the homepage identified by slug."""
+        homepage = self.get_object()
+        payload = {
+            "homepage": homepage.pk,
+            "video": request.data.get("video"),
+        }
+        serializer = HomepageItemSerializer(data=payload)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+    @extend_schema(
+        summary="Remove a video from a homepage",
+        description="Detaches a video (by ID) from the homepage identified by slug.",
+        responses={204: None},
+        request={
+            "application/json": {
+                "type": "object",
+                "properties": {
+                    "video": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "description": "ID of the published video to remove.",
+                    }
+                },
+                "required": ["video"],
+            }
+        },
+    )
+    @action(detail=True, methods=["post"], url_path="remove_video")
+    def remove_video(self, request, slug=None):
+        """Detach a video (by ID) from the homepage identified by slug."""
+        homepage = self.get_object()
+        video_id = request.data.get("video") or request.query_params.get("video")
+        if not video_id:
+            return Response(
+                {"video": "This field is required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        deleted_count, _ = HomepageItem.objects.filter(
+            homepage=homepage,
+            video_id=video_id,
+        ).delete()
+        if deleted_count == 0:
+            return Response(
+                {"detail": "Video not found on this homepage."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        return Response(status=status.HTTP_204_NO_CONTENT)
