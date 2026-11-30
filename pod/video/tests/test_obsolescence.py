@@ -202,9 +202,6 @@ class ObsolescenceTestCase(TestCase):
         from pod.video.management.commands import check_obsolete_videos
 
         cmd = check_obsolete_videos.Command()
-        video60 = Video.objects.get(id=3)  # owner user1 -> pod@univ.fr
-        video30 = Video.objects.get(id=4)  # owner user2 -> pod@univ.fr
-        video7 = Video.objects.get(id=5)  # owner user3 -> pod@univ.fr
 
         # All users share the same email "pod@univ.fr"
         with patch(

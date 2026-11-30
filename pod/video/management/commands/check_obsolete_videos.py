@@ -229,11 +229,7 @@ class Command(BaseCommand):
                     vid
                 )
 
-                for user, is_additional in recipients:
-                    notifications.setdefault(user.email, {})
-                    notifications[user.email].setdefault("name", self.user_full_name(user))
-                    notifications[user.email].setdefault("archived", [])
-                    notifications[user.email]["archived"].append((vid, is_additional))
+                self.add_notification(notifications, recipients, "archived", vid)
 
             else:
                 if not self.dry_mode:
@@ -250,11 +246,7 @@ class Command(BaseCommand):
                 )
 
                 # The video object no longer exists, so keep only the title.
-                for user, is_additional in recipients:
-                    notifications.setdefault(user.email, {})
-                    notifications[user.email].setdefault("name", self.user_full_name(user))
-                    notifications[user.email].setdefault("deleted", [])
-                    notifications[user.email]["deleted"].append((title, is_additional))
+                self.add_notification(notifications, recipients, "deleted", title)
 
         print(_("%s video(s) deleted.") % nb_deleted)
         print(_("%s video(s) archived.") % nb_archived)
@@ -266,6 +258,16 @@ class Command(BaseCommand):
             list_video_deleted_by_establishment,
             list_video_archived_by_establishment,
         )
+
+    def add_notification(
+        self, notifications: dict, recipients: list, kind: str, entry
+    ) -> None:
+        """Add an entry (video or title) to each recipient's notifications."""
+        for user, is_additional in recipients:
+            data = notifications.setdefault(user.email, {})
+            data.setdefault("name", self.user_full_name(user))
+            data.setdefault(kind, [])
+            data[kind].append((entry, is_additional))
 
     def get_video_recipients(self, video: Video) -> list:
         """Return the (user, is_additional) recipients of a video that have a mail."""
