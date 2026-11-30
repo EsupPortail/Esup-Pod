@@ -8870,8 +8870,10 @@ msgstr[1] ""
 
 #: pod/video/management/commands/check_obsolete_videos.py
 #, python-format
-msgid "In %(deadline)s days:"
-msgstr ""
+msgid "In %(deadline)s day, on %(date)s:"
+msgid_plural "In %(deadline)s days, on %(date)s:"
+msgstr[0] ""
+msgstr[1] ""
 
 #: pod/video/management/commands/check_obsolete_videos.py
 msgid "Choose an action for my video"
@@ -8883,12 +8885,22 @@ msgstr ""
 
 #: pod/video/management/commands/check_obsolete_videos.py
 msgid ""
+"Unless you take action, your video will be archived (unpublished) and may be "
+"deleted."
+msgid_plural ""
 "Unless you take action, your videos will be archived (unpublished) and may "
 "be deleted."
-msgstr ""
+msgstr[0] ""
+msgstr[1] ""
 
 #: pod/video/management/commands/check_obsolete_videos.py
 msgid "archive it (it will be unpublished and no longer accessible)"
+msgstr ""
+
+#: pod/video/management/commands/check_obsolete_videos.py
+msgid ""
+"for the eligible videos, i.e. those with enough information (title, "
+"description, discipline, keywords, etc.)"
 msgstr ""
 
 #: pod/video/management/commands/check_obsolete_videos.py

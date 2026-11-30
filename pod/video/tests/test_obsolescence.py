@@ -264,6 +264,24 @@ class ObsolescenceTestCase(TestCase):
         self.assertEqual(set(aggregated.keys()), {"7", "30"})
         print("--->  test_get_user_aggregated_videos of ObsolescenceTestCase: OK")
 
+    def test_get_deadline_label_date_and_singular(self):
+        """Check deadline label shows the date and uses singular for one day."""
+        from pod.video.management.commands import check_obsolete_videos
+
+        cmd = check_obsolete_videos.Command()
+
+        label_one = cmd.get_deadline_label("1")
+        expected_date = (date.today() + timedelta(days=1)).strftime("%d/%m/%Y")
+        self.assertIn("1 day,", label_one)
+        self.assertIn(expected_date, label_one)
+        self.assertNotIn("1 days", label_one)
+
+        label_seven = cmd.get_deadline_label("7")
+        expected_date = (date.today() + timedelta(days=7)).strftime("%d/%m/%Y")
+        self.assertIn("7 days,", label_seven)
+        self.assertIn(expected_date, label_seven)
+        print("--->  test_get_deadline_label of ObsolescenceTestCase: OK")
+
     def test_aggregated_mail_marks_additional_owner_and_deadlines(self):
         """Check aggregated mail flags additional owners and groups by deadline."""
         from django.core import mail as djmail
@@ -308,11 +326,21 @@ class ObsolescenceTestCase(TestCase):
 
         owner_mail = next(m for m in djmail.outbox if m.to == ["owner@univ.fr"])
         # Owner receives both videos, grouped by deadline, none flagged additional.
-        self.assertIn("In 7 days:", owner_mail.body)
-        self.assertIn("In 30 days:", owner_mail.body)
+        self.assertIn(
+            "In 7 days, on %s:" % video7.date_delete.strftime("%d/%m/%Y"),
+            owner_mail.body,
+        )
+        self.assertIn(
+            "In 30 days, on %s:" % video30.date_delete.strftime("%d/%m/%Y"),
+            owner_mail.body,
+        )
         self.assertIn("Agg_video_7", owner_mail.body)
         self.assertIn("Agg_video_30", owner_mail.body)
         self.assertNotIn("(additional owner)", owner_mail.body)
+        # The deletion date is no longer repeated on each video line.
+        self.assertEqual(
+            owner_mail.body.count(video7.date_delete.strftime("%d/%m/%Y")), 1
+        )
 
         additional_mail = next(m for m in djmail.outbox if m.to == ["additional@univ.fr"])
         # Additional owner receives only its video, flagged as additional owner.
@@ -361,7 +389,83 @@ class ObsolescenceTestCase(TestCase):
         html_message = message.alternatives[0][0]
         self.assertIn("/video/respite/%s" % video7.slug, html_message)
         self.assertIn("/video/respite/%s" % video30.slug, html_message)
+        # The title links to the video and the action is a plain text link,
+        # not a heavy button. ``str(video)`` renders as "<id> - <title>".
+        self.assertIn("<strong>%s</strong></a>" % video7, html_message)
+        self.assertIn("<strong>%s</strong></a>" % video30, html_message)
+        self.assertNotIn("background-color:#000000", html_message)
+        self.assertEqual(html_message.count("text-decoration:underline"), 2)
         print("--->  test_action_link_per_video of ObsolescenceTestCase: OK")
+
+    @patch("pod.video.management.commands.check_obsolete_videos.ENABLE_PAGE_OBSO_MAIL", True)
+    def test_archive_option_depends_on_affiliation_only(self):
+        """Check the archive option only depends on the owner's affiliation."""
+        from django.core import mail as djmail
+        from pod.video.management.commands import check_obsolete_videos
+
+        cmd = check_obsolete_videos.Command()
+        owner = User.objects.create(
+            username="archive_owner", email="owner@univ.fr", is_staff=False
+        )
+        owner.owner.affiliation = "staff"
+        owner.owner.save()
+        video = Video.objects.create(
+            title="Archive_video",
+            owner=owner,
+            video="test.mp4",
+            type=Type.objects.get(id=1),
+        )
+        video.date_delete = date.today() + timedelta(days=7)
+        video.save(update_fields=["date_delete"])
+        notifications = cmd.collect_user_notification({}, video, 7)
+
+        # Affiliation allowed: option shown with the clarification, even if the
+        # metadata score would refuse archiving.
+        with patch(
+            "pod.video.management.commands.check_obsolete_videos.is_archiving_authorized",
+            return_value=False,
+        ):
+            with self.settings(
+                POD_ARCHIVE_AFFILIATION=["staff"],
+                EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+            ):
+                cmd.notify_user_aggregated(
+                    "owner@univ.fr", notifications["owner@univ.fr"]
+                )
+        body = djmail.outbox[0].body
+        self.assertIn("archive it", body)
+        self.assertIn("for the eligible videos", body)
+
+        # Affiliation not allowed: option hidden.
+        with self.settings(
+            POD_ARCHIVE_AFFILIATION=["faculty"],
+            EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+        ):
+            cmd.notify_user_aggregated(
+                "owner@univ.fr", notifications["owner@univ.fr"]
+            )
+        self.assertNotIn("archive it", djmail.outbox[1].body)
+        print("--->  test_archive_option_affiliation of ObsolescenceTestCase: OK")
+
+    def test_action_link_html_is_discreet_and_accessible(self):
+        """Check the action link is a discreet, accessible text link."""
+        from pod.video.management.commands import check_obsolete_videos
+
+        cmd = check_obsolete_videos.Command()
+        link = cmd.get_action_link_html("https://pod.univ.fr/action/", "Agir")
+
+        # No button styling, inline only (no <style> block, no class).
+        self.assertNotIn("background-color", link)
+        self.assertNotIn("padding", link)
+        self.assertNotIn("<style", link)
+        self.assertNotIn("class=", link)
+        # Link is identifiable without relying on colour alone (RGAA 3.1/3.3).
+        self.assertIn("text-decoration:underline", link)
+        # Non-ambiguous new-tab opening.
+        self.assertIn('rel="noopener noreferrer"', link)
+        self.assertIn('href="https://pod.univ.fr/action/"', link)
+        self.assertIn(">Agir</a>", link)
+        print("--->  test_action_link_html of ObsolescenceTestCase: OK")
 
     def test_aggregated_mail_singular_plural(self):
         """Check singular/plural forms in subject and intro of aggregated mail."""
@@ -413,6 +517,50 @@ class ObsolescenceTestCase(TestCase):
         self.assertIn("The following videos will", djmail.outbox[1].body)
         self.assertIn("by editing your videos:", djmail.outbox[1].body)
         print("--->  test_singular_plural of ObsolescenceTestCase: OK")
+
+    @patch("pod.video.management.commands.check_obsolete_videos.ENABLE_PAGE_OBSO_MAIL", True)
+    def test_options_block_sentence_singular_plural(self):
+        """Check the "unless you take action" sentence follows the video count."""
+        from django.core import mail as djmail
+        from pod.video.management.commands import check_obsolete_videos
+
+        cmd = check_obsolete_videos.Command()
+        owner = User.objects.create(
+            username="obso_sentence_owner", email="owner@univ.fr", is_staff=False
+        )
+        video1 = Video.objects.create(
+            title="Sentence_video_1",
+            owner=owner,
+            video="test.mp4",
+            type=Type.objects.get(id=1),
+        )
+        video1.date_delete = date.today() + timedelta(days=7)
+        video1.save(update_fields=["date_delete"])
+
+        notifications = cmd.collect_user_notification({}, video1, 7)
+        with self.settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend"):
+            cmd.notify_user_aggregated(
+                "owner@univ.fr", notifications["owner@univ.fr"]
+            )
+        self.assertIn("your video will be archived", djmail.outbox[0].body)
+        self.assertNotIn("your videos will be archived", djmail.outbox[0].body)
+
+        video2 = Video.objects.create(
+            title="Sentence_video_2",
+            owner=owner,
+            video="test.mp4",
+            type=Type.objects.get(id=1),
+        )
+        video2.date_delete = date.today() + timedelta(days=30)
+        video2.save(update_fields=["date_delete"])
+
+        notifications = cmd.collect_user_notification(notifications, video2, 30)
+        with self.settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend"):
+            cmd.notify_user_aggregated(
+                "owner@univ.fr", notifications["owner@univ.fr"]
+            )
+        self.assertIn("your videos will be archived", djmail.outbox[1].body)
+        print("--->  test_options_block_sentence of ObsolescenceTestCase: OK")
 
     def test_notify_user_returns_count_without_exception(self):
         """Check notify_user still works as a single-video fallback."""

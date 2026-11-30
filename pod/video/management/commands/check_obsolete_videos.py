@@ -381,7 +381,7 @@ class Command(BaseCommand):
         ) + "</p>"
 
         if ENABLE_PAGE_OBSO_MAIL and first_video is not None:
-            msg_html += self.get_page_obso_mail_block(first_video)
+            msg_html += self.get_page_obso_mail_block(first_video, nb_videos)
         else:
             msg_html += "\n<p>"
             if has_staff:
@@ -433,6 +433,19 @@ class Command(BaseCommand):
             html_message=msg_html,
         )
 
+    def get_deadline_label(self, step_day) -> str:
+        """Return the deadline label with its date, using singular when needed."""
+        nb_days = int(step_day)
+        deadline_date = date.today() + timedelta(days=nb_days)
+        return ngettext(
+            "In %(deadline)s day, on %(date)s:",
+            "In %(deadline)s days, on %(date)s:",
+            nb_days,
+        ) % {
+            "deadline": step_day,
+            "date": deadline_date.strftime("%d/%m/%Y"),
+        }
+
     def get_aggregated_list_video_html(self, aggregated_videos: dict) -> str:
         """Generate the list of videos grouped by deadline for a recipient."""
         msg_html = ""
@@ -442,7 +455,7 @@ class Command(BaseCommand):
             base_url = f"{URL_SCHEME}://{domain}"
         for i, step_day in enumerate(sorted(aggregated_videos, key=int)):
             msg_html += "<p><strong>"
-            msg_html += _("In %(deadline)s days:") % {"deadline": step_day}
+            msg_html += self.get_deadline_label(step_day)
             msg_html += "</strong></p>\n<ul>"
             for video, is_additional in aggregated_videos[step_day]:
                 tag = (
@@ -452,44 +465,75 @@ class Command(BaseCommand):
                     else ""
                 )
                 msg_html += "\n<li>"
+                # The title is the link to the video itself.
                 msg_html += (
-                    "<strong>%(title)s</strong> %(tag)s("
-                    + "<a href='%(scheme)s:%(url)s' rel='noopener'"
-                    + " target='_blank'>%(scheme)s:%(url)s</a>)"
-                    + " %(date)s"
+                    "<a href='%(scheme)s:%(url)s' rel='noopener'"
+                    + " target='_blank'><strong>%(title)s</strong></a>%(tag)s"
                 ) % {
                     "scheme": URL_SCHEME,
                     "url": video.get_full_url(),
                     "title": video,
-                    "date": video.date_delete,
                     "tag": tag,
                 }
                 if ENABLE_PAGE_OBSO_MAIL:
                     respite_url = reverse("video:video_respite", args=(video.slug,))
-                    msg_html += (
-                        '=> <a href="%s%s">%s</a>'
-                        % (base_url, respite_url, _("Choose an action for my video"))
+                    msg_html += self.get_action_link_html(
+                        base_url + respite_url, _("Choose an action for my video")
                     )
                 msg_html += "</li>"
             msg_html += "</ul>"
         return msg_html
 
-    def get_page_obso_mail_block(self, video: Video) -> str:
+    @staticmethod
+    def get_action_link_html(url: str, label: str) -> str:
+        """Return a text link to the video action page."""
+        return (
+            ' &ndash; <a href="%(url)s" target="_blank" '
+            'rel="noopener noreferrer" '
+            'style="color:#0b57d0; text-decoration:underline;">%(label)s</a>'
+        ) % {"url": url, "label": label}
+
+    def get_page_obso_mail_block(self, video: Video, nb_videos: int = 1) -> str:
         """Return the html options block used when ENABLE_PAGE_OBSO_MAIL is on."""
         custom_message_page_obso_mail = "<p>%s</p>" % _(
             "You can choose to do an action on your videos:"
         )
         custom_message_page_obso_mail += self.html_options(video)
-        custom_message_page_obso_mail += "<p>%s</p>" % _(
-            "Unless you take action, your videos will be archived (unpublished) and may be deleted."
+        custom_message_page_obso_mail += "<p>%s</p>" % ngettext(
+            "Unless you take action, your video will be archived (unpublished) "
+            + "and may be deleted.",
+            "Unless you take action, your videos will be archived (unpublished) "
+            + "and may be deleted.",
+            nb_videos,
         )
         return custom_message_page_obso_mail
 
-    def html_options(self, video):
+    def is_archiving_affiliation_authorized(self, video: Video) -> bool:
+        """Check only the owner's affiliation for the archiving option.
+
+        The metadata score (``can_video_be_archived``) is deliberately not
+        checked here: the option is offered based on the recipient's
+        affiliation alone, and the mail text states it only applies to the
+        eligible videos.
+        """
+        POD_ARCHIVE_AFFILIATION = getattr(settings, "POD_ARCHIVE_AFFILIATION", [])
+        if not POD_ARCHIVE_AFFILIATION or video is None:
+            return False
+        owner = getattr(video.owner, "owner", None)
+        owner_affiliation = (getattr(owner, "affiliation", "") or "").strip()
+        return bool(owner_affiliation) and owner_affiliation in POD_ARCHIVE_AFFILIATION
+
+    def html_options(self, video: Video):
+        """Return the available action options for a mail recipient."""
         options = []
-        if is_archiving_authorized(video):
+        if self.is_archiving_affiliation_authorized(video):
             options.append(
                 _("archive it (it will be unpublished and no longer accessible)")
+                + " "
+                + _(
+                    "for the eligible videos, i.e. those with enough "
+                    "information (title, description, discipline, keywords, etc.)"
+                )
             )
 
         if PROLONGATION_GRANTED:
@@ -687,7 +731,7 @@ class Command(BaseCommand):
         for i, deadline in enumerate(list_video):
             if deleted is False and deadline != "0":
                 msg_html += "<p><strong>"
-                msg_html += _("In %(deadline)s days:") % {"deadline": deadline}
+                msg_html += self.get_deadline_label(deadline)
                 msg_html += "</strong></p>\n<ol>"
             for vid in list_video[deadline]:
                 msg_html += "\n<li>"
