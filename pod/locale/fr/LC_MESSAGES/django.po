@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Pod\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-25 11:58+0100\n"
+"POT-Creation-Date: 2026-11-30 17:00+0000\n"
 "PO-Revision-Date: \n"
 "Last-Translator: obado <bado@unice.fr>\n"
 "Language-Team: Pod Team cotech-esup-pod@esup-portail.org\n"
@@ -9415,6 +9415,14 @@ msgstr "Choix en matière d’obsolescence"
 #: pod/video/forms.py
 msgid "Your preference regarding the future of your video on this platform."
 msgstr "Vos préférences quant au futur de votre vidéo sur cette plateforme."
+
+#: pod/video/forms.py
+msgid ""
+"This video is not eligible for archiving because it does not contain enough "
+"information (title, description, discipline, keywords, etc.)."
+msgstr ""
+"Cette vidéo n’est pas éligible à l’archivage car elle ne comporte pas assez "
+"d’informations (titre, description, discipline, mots-clés etc.)."
 
 #: pod/video/management/commands/check_obsolete_videos.py
 #: pod/video/management/commands/respite_launcher.py

@@ -122,46 +122,66 @@ def get_video_access(request, video, slug_private):
     )
 
 
-def is_archiving_authorized(vid: Video) -> bool:
+def is_affiliation_authorized(vid: Video) -> bool:
     """Check if video owner's affiliation is allowed to archive."""
     if vid is None:
-        logger.info("[is_archiving_authorized] video is None.")
+        logger.info("[is_affiliation_authorized] video is None.")
         return False
 
     POD_ARCHIVE_AFFILIATION = getattr(settings, "POD_ARCHIVE_AFFILIATION", [])
     if not POD_ARCHIVE_AFFILIATION:
-        logger.info("[is_archiving_authorized] POD_ARCHIVE_AFFILIATION is empty.")
+        logger.info("[is_affiliation_authorized] POD_ARCHIVE_AFFILIATION is empty.")
         return False
 
     owner = getattr(vid.owner, "owner", None)
     owner_affiliation = getattr(owner, "affiliation", "")
     if not owner_affiliation:
-        logger.info("[is_archiving_authorized] owner %s has no affiliation." % owner)
+        logger.info("[is_affiliation_authorized] owner %s has no affiliation." % owner)
         return False
 
     if owner_affiliation.strip() not in POD_ARCHIVE_AFFILIATION:
         logger.info(
-            "[is_archiving_authorized] owner’s affiliation (%s) not in POD_ARCHIVE_AFFILIATION."
+            "[is_affiliation_authorized] owner’s affiliation (%s) not in POD_ARCHIVE_AFFILIATION."
             % owner_affiliation.strip()
         )
         return False
 
-    allowed_video = False
-    # Check if the video can be archived.
-    if USE_RESPITE:
-        try:
-            mod = importlib.import_module(
-                "pod.video.management.commands.respite_model." + RESPITE_MODEL
-            )
-            allowed_video = mod.can_video_be_archived(vid)
-        except (ImportError, ModuleNotFoundError):
-            logger.error(
-                "An Error occurred while importing respite model `%s`." % RESPITE_MODEL
-            )
-    else:
-        allowed_video = True
+    return True
 
-    return allowed_video
+
+def can_video_be_archived(vid: Video) -> bool:
+    """Check if the video has enough information to be archived.
+
+    This relies on the respite model's ``can_video_be_archived`` function.
+    It does not check the owner's affiliation (see ``is_affiliation_authorized``).
+    """
+    if vid is None:
+        logger.info("[can_video_be_archived] video is None.")
+        return False
+
+    if not USE_RESPITE:
+        return True
+
+    try:
+        mod = importlib.import_module(
+            "pod.video.management.commands.respite_model." + RESPITE_MODEL
+        )
+        return bool(mod.can_video_be_archived(vid))
+    except (ImportError, ModuleNotFoundError):
+        logger.error(
+            "An Error occurred while importing respite model `%s`." % RESPITE_MODEL
+        )
+    except Exception:
+        logger.exception(
+            "An Error occurred while computing `can_video_be_archived` with respite model `%s`."
+            % RESPITE_MODEL
+        )
+    return False
+
+
+def is_archiving_authorized(vid: Video) -> bool:
+    """Check if the video can be archived (affiliation and eligibility)."""
+    return is_affiliation_authorized(vid) and can_video_be_archived(vid)
 
 
 ###############################################################

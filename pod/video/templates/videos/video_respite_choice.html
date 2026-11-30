@@ -20,11 +20,18 @@
         <div class="form-text mt-0 mb-2">{{ form.action.help_text }}</div>
         {% for radio in form.action %}
           <div class="form-check">
-            {{ radio }}
-            <div class="form-text">{{ radio.data.help_text}}</div>
+            <label class="form-check-label{% if radio.data.disabled %} text-muted{% endif %}">
+              {{ radio.tag }} {{ radio.choice_label }}
+            </label>
+            <div class="form-text">{{ radio.data.help_text }}</div>
           </div>
         {% endfor %}
       </fieldset>
+      {% if form.action.errors %}
+        <div class="alert alert-danger" role="alert">
+          {% for error in form.action.errors %}{{ error }}{% endfor %}
+        </div>
+      {% endif %}
       <div class="text-center m-3">
         <input type="submit" value="{% trans "Apply my choice" %}" class="btn btn-primary">
       </div>

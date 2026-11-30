@@ -16,6 +16,7 @@ from django.utils.translation import gettext as _
 
 from pod.authentication.models import Owner
 
+from ..forms import ArchiveChoiceForm
 from ..models import Type, Video, VideoToDelete
 from ..utils import archive_pack, check_csv_header, read_archived_csv
 
@@ -884,6 +885,117 @@ class ValidFormRespitTestCase(TestCase):
             follow=True,
         )
         self.assertContains(response, _("This action is forbidden."))
+
+    @patch("pod.video.views.ENABLE_PAGE_OBSO_MAIL", True)
+    @override_settings(POD_ARCHIVE_AFFILIATION=["faculty"])
+    @patch("pod.video.views.can_video_be_archived", return_value=False)
+    def test_archive_option_disabled_if_video_not_eligible(self, mock_can_archive):
+        """Test archive option is shown disabled when video is not eligible."""
+        self.video1.date_delete = date.today() + timedelta(days=50)
+        self.video1.save()
+        self.client.force_login(self.user)
+
+        response = self.client.get(f"/video/respite/{self.video1.slug}/")
+
+        self.assertEqual(response.status_code, 200)
+        # The option is still displayed, but disabled (non-selectable).
+        self.assertContains(response, 'value="Archive"')
+        self.assertContains(response, "disabled> Archive")
+        self.assertContains(
+            response,
+            "This video is not eligible for archiving because it does not "
+            "contain enough information (title, description, discipline, "
+            "keywords, etc.).",
+        )
+        # The not-eligible message replaces the usual archive help text.
+        self.assertNotContains(
+            response, ArchiveChoiceForm.choices_help_texts["Archive"], html=True
+        )
+
+    @patch("pod.video.views.ENABLE_PAGE_OBSO_MAIL", True)
+    @override_settings(POD_ARCHIVE_AFFILIATION=["faculty"])
+    @patch("pod.video.views.can_video_be_archived", return_value=True)
+    def test_archive_option_enabled_if_video_eligible(self, mock_can_archive):
+        """Test archive option is enabled when video is eligible."""
+        self.video1.date_delete = date.today() + timedelta(days=50)
+        self.video1.save()
+        self.client.force_login(self.user)
+
+        response = self.client.get(f"/video/respite/{self.video1.slug}/")
+
+        self.assertContains(response, 'value="Archive"')
+        # Exact tag check: the radio must not be disabled.
+        self.assertContains(
+            response,
+            'name="action" value="Archive" id="id_action_0" required>',
+        )
+        self.assertNotContains(response, "disabled>")
+        self.assertContains(
+            response, ArchiveChoiceForm.choices_help_texts["Archive"], html=True
+        )
+        self.assertNotContains(
+            response, ArchiveChoiceForm.ARCHIVE_NOT_ELIGIBLE_HELP_TEXT, html=True
+        )
+
+    @override_settings(POD_ARCHIVE_AFFILIATION=["faculty"])
+    @patch("pod.video.views.can_video_be_archived", return_value=False)
+    def test_archive_action_rejected_if_video_not_eligible(self, mock_can_archive):
+        """Test archive action is refused at validation if video is not eligible."""
+        self.video1.date_delete = date.today() + timedelta(days=30)
+        self.video1.save(update_fields=["date_delete"])
+        self.client.force_login(self.user)
+
+        response = self.client.post(
+            f"/video/valid/form/respite/{self.video1.slug}/",
+            {"action": "Archive"},
+            follow=True,
+        )
+
+        self.assertNotContains(
+            response, _("Are you sure you want to archive this video?")
+        )
+        self.assertContains(response, _("This action is forbidden."))
+
+    def test_extend_option_labels_are_translated(self):
+        """The Extend label and help text follow the active language."""
+        import importlib
+
+        from django.test.utils import override_settings
+        from django.utils import translation
+
+        from .. import forms as video_forms
+
+        try:
+            # Reload the module with PROLONGATION_GRANTED enabled so the
+            # "Extend" option exists, as it would be in a real deployment.
+            with override_settings(PROLONGATION_GRANTED=True):
+                module = importlib.reload(video_forms)
+            form_class = module.ArchiveChoiceForm
+            extend_days = module.EXTEND_RESPITE_DAYS
+            self.assertIn("Extend", dict(form_class.base_fields["action"].choices))
+
+            for lang, expected_label, expected_help in (
+                (
+                    "fr",
+                    "Prolonger (Automatiquement de %s jours)" % extend_days,
+                    "Choisissez cette option si vous souhaitez prolonger de %s "
+                    "jours la publication de votre vidéo." % extend_days,
+                ),
+                (
+                    "en",
+                    "Extend (Automatically by %s days)" % extend_days,
+                    "Select this option if you want to extend the publication of "
+                    "your video by %s days." % extend_days,
+                ),
+            ):
+                with translation.override(lang):
+                    form = form_class(archiving_authorized=True, archiving_eligible=True)
+                    choices = dict(form.fields["action"].choices)
+                    help_texts = form.fields["action"].widget.help_texts
+                self.assertEqual(str(choices["Extend"]), expected_label)
+                self.assertEqual(str(help_texts["Extend"]), expected_help)
+        finally:
+            importlib.reload(video_forms)
 
     @override_settings(PROLONGATION_GRANTED=True)
     def test_extend_action(self):

@@ -1466,14 +1466,12 @@ class NoteCommentsForm(forms.ModelForm):
 class ArchiveChoiceForm(forms.Form):
     """Video respite management form."""
 
+    # Lazy labels: the number of days is injected in __init__ (once the
+    # active language is known), so the label can be translated.
     CHOICES = [("Archive", _("Archive"))]
     if PROLONGATION_GRANTED:
         CHOICES += [
-            (
-                "Extend",
-                _("Extend (Automatically by %(rrd)s days)")
-                % {"rrd": EXTEND_RESPITE_DAYS},
-            )
+            ("Extend", _("Extend (Automatically by %(rrd)s days)")),
         ]
     if DELETION_GRANTED:
         CHOICES += [("Delete", _("Delete"))]
@@ -1481,8 +1479,7 @@ class ArchiveChoiceForm(forms.Form):
     choices_help_texts = {
         "Extend": _(
             "Select this option if you want to extend the publication of your video by %(rrd)s days."
-        )
-        % {"rrd": EXTEND_RESPITE_DAYS},
+        ),
         "Archive": _("Select this option if you want to archive your video.")
         + " "
         + _("It will then be unpublished and will no longer be accessible to the public.")
@@ -1505,10 +1502,36 @@ class ArchiveChoiceForm(forms.Form):
         ),
     )
 
+    ARCHIVE_NOT_ELIGIBLE_HELP_TEXT = _(
+        "This video is not eligible for archiving because it does not contain enough information (title, description, discipline, keywords, etc.)."
+    )
+
     def __init__(self, *args, **kwargs) -> None:
-        """Initialize the choices for a video, based on its archiving authorization status."""
+        """Initialize the choices for a video, based on its archiving authorization status.
+
+        - If the user is not authorized to archive (affiliation), the "Archive"
+          option is hidden.
+        - If the user is authorized but the video is not eligible
+          (``can_video_be_archived`` is false), the "Archive" option is shown
+          but disabled, with an explanatory message.
+        """
         archiving_authorized = kwargs.pop("archiving_authorized", True)
+        archiving_eligible = kwargs.pop("archiving_eligible", True)
+        self._archiving_eligible = archiving_eligible
         super().__init__(*args, **kwargs)
+
+        # Resolve the number of days now that the active language is known,
+        # so the "Extend" label and help text can be translated.
+        params = {"rrd": EXTEND_RESPITE_DAYS}
+        self.fields["action"].choices = [
+            (value, label % params) for value, label in self.fields["action"].choices
+        ]
+        # Use a copy so the help texts are not shared (and mutated) across
+        # form instances.
+        self.fields["action"].widget.help_texts = {
+            value: text % params
+            for value, text in self.fields["action"].widget.help_texts.items()
+        }
 
         if not archiving_authorized:
             self.fields["action"].choices = [
@@ -1516,3 +1539,17 @@ class ArchiveChoiceForm(forms.Form):
                 for value, label in self.fields["action"].choices
                 if value != "Archive"
             ]
+            return
+
+        if not archiving_eligible:
+            widget = self.fields["action"].widget
+            widget.disabled_choices = {"Archive"}
+            # Replace the usual help text by the not-eligible explanation.
+            widget.help_texts["Archive"] = self.ARCHIVE_NOT_ELIGIBLE_HELP_TEXT
+
+    def clean_action(self):
+        """Ensure the archive option is only accepted for eligible videos."""
+        action = self.cleaned_data.get("action")
+        if action == "Archive" and not self._archiving_eligible:
+            raise ValidationError(self.ARCHIVE_NOT_ELIGIBLE_HELP_TEXT)
+        return action
