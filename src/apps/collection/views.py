@@ -472,10 +472,7 @@ class HomepageViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         """Return homepages prefetched with items and videos."""
-        return (
-            Homepage.objects.prefetch_related("items", "items__video")
-            .order_by("id")
-        )
+        return Homepage.objects.prefetch_related("items", "items__video").order_by("id")
 
     @extend_schema(
         summary="Add a video to a homepage",

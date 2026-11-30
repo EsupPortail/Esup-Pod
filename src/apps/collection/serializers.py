@@ -223,8 +223,6 @@ class FavoriteSerializer(serializers.ModelSerializer):
         read_only_fields = ["user", "added_at"]
 
 
-
-
 class HomepageItemSerializer(serializers.ModelSerializer):
     """Serializer for HomepageItem model."""
 

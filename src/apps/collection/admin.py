@@ -116,9 +116,11 @@ class HomepageItemInline(admin.TabularInline):
     model = HomepageItem
     extra = 1
 
+
 @admin.register(Homepage)
 class HomepageAdmin(admin.ModelAdmin):
     """Admin configuration for Homepage."""
+
     list_display = ("title", "slug")
     prepopulated_fields = {"slug": ("title",)}
     inlines = [HomepageItemInline]
@@ -129,8 +131,10 @@ class HomepageAdmin(admin.ModelAdmin):
             kwargs["queryset"] = Video.objects.filter(status=Video.Status.PUBLISHED)
         return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
+
 @admin.register(HomepageItem)
 class HomepageItemAdmin(admin.ModelAdmin):
     """Admin configuration for HomepageItem (video in a homepage)."""
+
     list_display = ("homepage", "video")
     raw_id_fields = ("homepage", "video")

@@ -25,9 +25,7 @@ class Homepage(models.Model):
 class HomepageItem(models.Model):
     """Join table between Homepage and Video."""
 
-    homepage = models.ForeignKey(
-        Homepage, on_delete=models.CASCADE, related_name="items"
-    )
+    homepage = models.ForeignKey(Homepage, on_delete=models.CASCADE, related_name="items")
     video = models.ForeignKey(
         Video, on_delete=models.CASCADE, related_name="homepage_items"
     )
