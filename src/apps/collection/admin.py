@@ -113,6 +113,8 @@ class FavoriteAdmin(admin.ModelAdmin):
 
 
 class HomepageItemInline(admin.TabularInline):
+    """Inline admin for HomepageItem."""
+
     model = HomepageItem
     extra = 1
 
