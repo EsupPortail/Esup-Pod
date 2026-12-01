@@ -12,11 +12,12 @@ from django.conf import settings
 from django.contrib.auth.models import User
 from django.contrib.sites.models import Site
 from django.test import RequestFactory, TestCase, override_settings
+from django.utils import translation
 from django.utils.translation import gettext as _
 
 from pod.authentication.models import Owner
 
-from ..forms import ArchiveChoiceForm
+from ..forms import ArchiveChoiceForm, EXTEND_RESPITE_DAYS
 from ..models import Type, Video, VideoToDelete
 from ..utils import archive_pack, check_csv_header, read_archived_csv
 
@@ -953,46 +954,28 @@ class ValidFormRespitTestCase(TestCase):
         )
         self.assertContains(response, _("This action is forbidden."))
 
+    @override_settings(PROLONGATION_GRANTED=True)
     def test_extend_option_labels_are_translated(self):
         """The Extend label and help text follow the active language."""
-        import importlib
-
-        from django.test.utils import override_settings
-        from django.utils import translation
-
-        from .. import forms as video_forms
-
-        try:
-            # Reload the module with PROLONGATION_GRANTED enabled so the
-            # "Extend" option exists, as it would be in a real deployment.
-            with override_settings(PROLONGATION_GRANTED=True):
-                module = importlib.reload(video_forms)
-            form_class = module.ArchiveChoiceForm
-            extend_days = module.EXTEND_RESPITE_DAYS
-            self.assertIn("Extend", dict(form_class.base_fields["action"].choices))
-
-            for lang, expected_label, expected_help in (
-                (
-                    "fr",
-                    "Prolonger (Automatiquement de %s jours)" % extend_days,
-                    "Choisissez cette option si vous souhaitez prolonger de %s "
-                    "jours la publication de votre vidéo." % extend_days,
-                ),
-                (
-                    "en",
-                    "Extend (Automatically by %s days)" % extend_days,
-                    "Select this option if you want to extend the publication of "
-                    "your video by %s days." % extend_days,
-                ),
-            ):
-                with translation.override(lang):
-                    form = form_class(archiving_authorized=True, archiving_eligible=True)
-                    choices = dict(form.fields["action"].choices)
-                    help_texts = form.fields["action"].widget.help_texts
-                self.assertEqual(str(choices["Extend"]), expected_label)
-                self.assertEqual(str(help_texts["Extend"]), expected_help)
-        finally:
-            importlib.reload(video_forms)
+        for lang, expected_label, expected_help in (
+            (
+                "fr",
+                "Prolonger (Automatiquement de %s jours)" % EXTEND_RESPITE_DAYS,
+                "Choisissez cette option si vous souhaitez prolonger de %s "
+                "jours la publication de votre vidéo." % EXTEND_RESPITE_DAYS,
+            ),
+            (
+                "en",
+                "Extend (Automatically by %s days)" % EXTEND_RESPITE_DAYS,
+                "Select this option if you want to extend the publication of "
+                "your video by %s days." % EXTEND_RESPITE_DAYS,
+            ),
+        ):
+            with self.subTest(language=lang), translation.override(lang):
+                form = ArchiveChoiceForm()
+                action = form.fields["action"]
+                self.assertEqual(dict(action.choices).get("Extend"), expected_label)
+                self.assertEqual(action.widget.help_texts.get("Extend"), expected_help)
 
     @override_settings(PROLONGATION_GRANTED=True)
     def test_extend_action(self):

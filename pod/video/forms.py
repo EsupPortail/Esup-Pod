@@ -45,8 +45,6 @@ from .widgets import HelpedRadioSelect
 
 __FILEPICKER__ = False
 
-PROLONGATION_GRANTED = getattr(settings, "PROLONGATION_GRANTED", False)
-DELETION_GRANTED = getattr(settings, "DELETION_GRANTED", False)
 EXTEND_RESPITE_DAYS = getattr(settings, "EXTEND_RESPITE_DAYS", 365)
 
 if getattr(settings, "USE_PODFILE", False):
@@ -1466,16 +1464,6 @@ class NoteCommentsForm(forms.ModelForm):
 class ArchiveChoiceForm(forms.Form):
     """Video respite management form."""
 
-    # Lazy labels: the number of days is injected in __init__ (once the
-    # active language is known), so the label can be translated.
-    CHOICES = [("Archive", _("Archive"))]
-    if PROLONGATION_GRANTED:
-        CHOICES += [
-            ("Extend", _("Extend (Automatically by %(rrd)s days)")),
-        ]
-    if DELETION_GRANTED:
-        CHOICES += [("Delete", _("Delete"))]
-
     choices_help_texts = {
         "Extend": _(
             "Select this option if you want to extend the publication of your video by %(rrd)s days."
@@ -1493,7 +1481,6 @@ class ArchiveChoiceForm(forms.Form):
     }
 
     action = forms.ChoiceField(
-        choices=CHOICES,
         widget=HelpedRadioSelect(help_texts=choices_help_texts),
         required=True,
         label=_("Obsolescence choice"),
@@ -1520,11 +1507,17 @@ class ArchiveChoiceForm(forms.Form):
         self._archiving_eligible = archiving_eligible
         super().__init__(*args, **kwargs)
 
+        choices = [("Archive", _("Archive"))]
+        if getattr(settings, "PROLONGATION_GRANTED", False):
+            choices.append(("Extend", _("Extend (Automatically by %(rrd)s days)")))
+        if getattr(settings, "DELETION_GRANTED", False):
+            choices.append(("Delete", _("Delete")))
+
         # Resolve the number of days now that the active language is known,
         # so the "Extend" label and help text can be translated.
         params = {"rrd": EXTEND_RESPITE_DAYS}
         self.fields["action"].choices = [
-            (value, label % params) for value, label in self.fields["action"].choices
+            (value, label % params) for value, label in choices
         ]
         # Use a copy so the help texts are not shared (and mutated) across
         # form instances.
