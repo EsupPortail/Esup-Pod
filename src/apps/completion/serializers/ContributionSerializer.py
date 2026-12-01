@@ -14,7 +14,7 @@ class ContributionSerializer(serializers.ModelSerializer):
 
     role = serializers.SlugRelatedField(
         slug_field="code",
-        queryset=Role.objects.filter(is_active=True),
+        queryset=Role.objects.filter(is_active=True, category=Role.Category.CONTRIBUTOR),
     )
 
     contributor_details = ContributorSerializer(source="contributor", read_only=True)

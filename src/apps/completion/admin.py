@@ -10,6 +10,8 @@ from src.apps.completion.models import (
     Document,
     Overlay,
     Role,
+    Speaker,
+    VideoSpeaker,
 )
 
 
@@ -43,12 +45,43 @@ class ContributionAdmin(admin.ModelAdmin):
     raw_id_fields = ("video", "contributor")
 
 
+class VideoSpeakerInline(admin.TabularInline):
+    """Inline for VideoSpeaker to display all a speaker's video appearances."""
+
+    model = VideoSpeaker
+    extra = 0
+    raw_id_fields = ("video",)
+    fields = ("video", "role", "job_title")
+    show_change_link = True
+
+
+@admin.register(Speaker)
+class SpeakerAdmin(admin.ModelAdmin):
+    """Admin interface for Speaker model."""
+
+    list_display = ("last_name", "first_name", "created_at")
+    search_fields = ("last_name", "first_name")
+    readonly_fields = ("created_at",)
+    inlines = [VideoSpeakerInline]
+
+
+@admin.register(VideoSpeaker)
+class VideoSpeakerAdmin(admin.ModelAdmin):
+    """Admin interface for VideoSpeaker model (link between video and speaker)."""
+
+    list_display = ("video", "speaker", "role", "job_title")
+    search_fields = ("video__title", "speaker__last_name", "speaker__first_name")
+    list_filter = ("role",)
+    raw_id_fields = ("video", "speaker")
+
+
 @admin.register(Role)
 class RoleAdmin(admin.ModelAdmin):
-    """Admin interface for configurable contribution roles."""
+    """Admin interface for configurable roles (contributors and speakers)."""
 
-    list_display = ("code", "label", "is_active", "order")
-    list_editable = ("label", "is_active", "order")
+    list_display = ("code", "label", "category", "is_active", "order")
+    list_editable = ("label", "category", "is_active", "order")
+    list_filter = ("category", "is_active")
     search_fields = ("code", "label")
     ordering = ("order", "label")
 

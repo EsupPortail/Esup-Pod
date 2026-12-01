@@ -20,7 +20,7 @@ class RoleViewSet(viewsets.ModelViewSet):
     serializer_class = RoleSerializer
     filter_backends = [filters.SearchFilter, filters.OrderingFilter, DjangoFilterBackend]
     search_fields = ["code", "label"]
-    filterset_fields = ["is_active"]
+    filterset_fields = ["is_active", "category"]
     ordering_fields = ["order", "label", "code"]
     ordering = ["order", "label"]
 

@@ -17,6 +17,7 @@ class RoleSerializer(serializers.ModelSerializer):
         fields = [
             "code",
             "label",
+            "category",
             "is_active",
             "order",
         ]
