@@ -136,6 +136,7 @@ class SpeakerApiTests(APITestCase):
         completion_settings.required_speaker_firstname = self._old_required
 
     def _payload(self, video, role="speaker", **extra):
+        """Builds the POST payload linking the test speaker to a video."""
         return {
             "video": video.id,
             "speaker_id": self.speaker.id,

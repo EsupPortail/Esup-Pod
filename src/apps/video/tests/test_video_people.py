@@ -75,6 +75,7 @@ class VideoPeopleTests(APITestCase):
         completion_settings.use_speaker = self._old_use_speaker
 
     def _ids(self, query):
+        """Returns the ids of the videos listed for the given query string."""
         response = self.client.get(f"/api/videos/?{query}")
         self.assertEqual(response.status_code, 200)
         return {v["id"] for v in results(response)}
