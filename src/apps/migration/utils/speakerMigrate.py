@@ -1,10 +1,5 @@
-"""Esup-Pod -
-Migration des intervenants webtv -> Pod (Speakers -> Speakers).
-
-Ze4fg_speaker devient un Speaker, Ze4fg_speakerfunction fournit son
-job_title (tronqué à 200 caractères : ~4% des descriptions webtv dépassent
-la limite du modèle), et Ze4fg_video_speaker crée les VideoSpeaker
-(role="speaker") reliant Speaker et Video.
+"""
+Esup-Pod - Speaker migration.
 """
 
 from html import unescape
