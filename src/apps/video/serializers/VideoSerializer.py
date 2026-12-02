@@ -10,10 +10,12 @@ from rest_framework import serializers
 
 from src.apps.authentication.models import AccessGroup
 from src.apps.collection.models import Channel, Theme, ThemeItem
+from src.apps.completion.conf import completion_settings
 from src.apps.completion.serializers import (
     ContributionSerializer,
     DocumentSerializer,
     OverlaySerializer,
+    VideoSpeakerSerializer,
 )
 from src.apps.encoding.conf import encoding_settings
 from src.apps.video.conf import video_settings
@@ -121,6 +123,7 @@ class VideoSerializer(serializers.ModelSerializer):
 
     hyperlinks = VideoHyperlinkSerializer(many=True, read_only=True)
     contributions = ContributionSerializer(many=True, read_only=True)
+    speakers = serializers.SerializerMethodField()
     overlays = OverlaySerializer(many=True, read_only=True)
     documents = DocumentSerializer(many=True, read_only=True)
 
@@ -173,6 +176,7 @@ class VideoSerializer(serializers.ModelSerializer):
             "tags",
             "hyperlinks",
             "contributions",
+            "speakers",
             "overlays",
             "documents",
         ]
@@ -194,6 +198,15 @@ class VideoSerializer(serializers.ModelSerializer):
             "subtitles",
             "encodings",
         ]
+
+    @extend_schema_field(VideoSpeakerSerializer(many=True))
+    def get_speakers(self, obj):
+        """People appearing in the video (empty when the Speakers module is off)."""
+        if not completion_settings.use_speaker:
+            return []
+        return VideoSpeakerSerializer(
+            obj.speaker_links.all(), many=True, context=self.context
+        ).data
 
     @extend_schema_field(serializers.BooleanField())
     def get_has_password(self, obj):
