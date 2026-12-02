@@ -280,9 +280,7 @@ class SpeakerApiTests(APITestCase):
         url = reverse("video-speaker-detail", args=[link.id])
         self.client.force_authenticate(user=self.other)
         self.assertEqual(self.client.get(url).status_code, status.HTTP_200_OK)
-        self.assertEqual(
-            self.client.delete(url).status_code, status.HTTP_403_FORBIDDEN
-        )
+        self.assertEqual(self.client.delete(url).status_code, status.HTTP_403_FORBIDDEN)
 
     # --- Roles ---
     def test_roles_filtered_by_category(self):

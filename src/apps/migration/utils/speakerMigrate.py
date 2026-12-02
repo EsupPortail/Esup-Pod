@@ -134,9 +134,7 @@ def speakerMigrate(self, *args, **kwargs):
         cursor.execute(query)
         speakers = cursor.fetchall()
 
-    created_speakers, speaker_errors = _migrate_speakers(
-        self, speakers, speaker_mapping
-    )
+    created_speakers, speaker_errors = _migrate_speakers(self, speakers, speaker_mapping)
     self.stdout.write(f"{created_speakers} speakers created")
 
     # -------------------------

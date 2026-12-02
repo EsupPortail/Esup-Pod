@@ -75,6 +75,4 @@ class VideoSpeaker(models.Model):
             .exclude(pk=self.pk)
             .exists()
         ):
-            raise ValidationError(
-                _("This speaker already has this role on this video.")
-            )
+            raise ValidationError(_("This speaker already has this role on this video."))

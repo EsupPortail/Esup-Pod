@@ -67,9 +67,7 @@ class VideoPeopleTests(APITestCase):
         )
         VideoSpeaker.objects.create(video=self.v1, speaker=self.alan, role_id="actor")
         Contribution.objects.create(video=self.v1, contributor=self.carol, role="author")
-        Contribution.objects.create(
-            video=self.v1, contributor=self.dave, role="director"
-        )
+        Contribution.objects.create(video=self.v1, contributor=self.dave, role="director")
         # v2: nobody
 
     def tearDown(self):
