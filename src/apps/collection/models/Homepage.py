@@ -29,6 +29,7 @@ class HomepageItem(models.Model):
     video = models.ForeignKey(
         Video, on_delete=models.CASCADE, related_name="homepage_items"
     )
+    is_highlighted = models.BooleanField(default=False)
 
     class Meta:
         """HomepageItem metadata."""
