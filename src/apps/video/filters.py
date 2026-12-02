@@ -7,9 +7,12 @@ through the REST API using django-filters. Supports multi-value parameters
 """
 
 import django_filters
+from django.db.models import Exists, OuterRef
 from django.utils.translation import gettext_lazy as _
 from django_filters import rest_framework as filters
 
+from src.apps.completion.conf import completion_settings
+from src.apps.completion.models import Contribution, VideoSpeaker
 from src.apps.video.models import Discipline, Video
 
 
@@ -37,6 +40,37 @@ class VideoFilterSet(django_filters.FilterSet):
         label=_("Owner username(s)"),
         help_text=_(
             "Filter videos by one or more owner usernames. Multiple values can be comma-separated or repeated, e.g. ?owner__username=user1,user2"
+        ),
+    )
+
+    # --- People (applied together in filter_queryset, see below) ---
+    contributor = django_filters.NumberFilter(
+        method="noop",
+        label=_("Contributor"),
+        help_text=_("Videos on which this contributor (id) worked."),
+    )
+    contributor_role = MultiValueCharFilter(
+        method="noop",
+        label=_("Contributor role(s)"),
+        help_text=_(
+            "Videos with a contribution having one of these role codes. "
+            "Combined with `contributor`, both apply to the same contribution."
+        ),
+    )
+    speaker = django_filters.NumberFilter(
+        method="noop",
+        label=_("Speaker"),
+        help_text=_(
+            "Videos in which this speaker (id) appears. Ignored if the Speakers module is off."
+        ),
+    )
+    speaker_role = MultiValueCharFilter(
+        method="noop",
+        label=_("Speaker role(s)"),
+        help_text=_(
+            "Videos with a speaker having one of these role codes. "
+            "Combined with `speaker`, both apply to the same speaker link. "
+            "Ignored if the Speakers module is off."
         ),
     )
 
@@ -124,6 +158,51 @@ class VideoFilterSet(django_filters.FilterSet):
             "Filter videos created on or before this ISO 8601 datetime, e.g. 2026-06-18T12:00:00Z"
         ),
     )
+
+    def noop(self, queryset, name, value):
+        """Placeholder: people filters are applied together in filter_queryset."""
+        return queryset
+
+    @staticmethod
+    def _filter_by_link(queryset, link_model, person_field, person_id, role_codes):
+        """
+        Keeps the videos having ONE link matching every given condition.
+
+        A single Exists() sub-query guarantees that person and role are checked on
+        the same link (two separate .filter() calls could match different links).
+        """
+        lookups = {}
+        if person_id is not None:
+            lookups[person_field] = int(person_id)
+        if role_codes:
+            lookups["role__in"] = role_codes
+        if not lookups:
+            return queryset
+        return queryset.filter(
+            Exists(link_model.objects.filter(video=OuterRef("pk"), **lookups))
+        )
+
+    def filter_queryset(self, queryset):
+        """Applies the declared filters, then the contributor/speaker filters."""
+        queryset = super().filter_queryset(queryset)
+        data = self.form.cleaned_data
+
+        queryset = self._filter_by_link(
+            queryset,
+            Contribution,
+            "contributor_id",
+            data.get("contributor"),
+            data.get("contributor_role"),
+        )
+        if completion_settings.use_speaker:
+            queryset = self._filter_by_link(
+                queryset,
+                VideoSpeaker,
+                "speaker_id",
+                data.get("speaker"),
+                data.get("speaker_role"),
+            )
+        return queryset
 
     class Meta:
         """VideoFilterSet metadata."""

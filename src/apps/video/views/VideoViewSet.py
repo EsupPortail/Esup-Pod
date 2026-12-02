@@ -29,6 +29,7 @@ from rest_framework.exceptions import NotFound, PermissionDenied, ValidationErro
 from rest_framework.response import Response
 
 from src.apps.authentication.permissions import IsSuperUser
+from src.apps.completion.conf import completion_settings
 from src.apps.encoding.conf import encoding_settings
 from src.apps.utils.files import safe_file_size
 from src.apps.video.conf import video_settings
@@ -77,7 +78,16 @@ class VideoViewSet(viewsets.ModelViewSet):
         filters.OrderingFilter,
         DjangoFilterBackend,
     ]
-    search_fields = ["title", "description", "owner__username", "tags__name"]
+    search_fields = [
+        "title",
+        "description",
+        "owner__username",
+        "tags__name",
+        "contributions__contributor__first_name",
+        "contributions__contributor__last_name",
+        "speaker_links__speaker__first_name",
+        "speaker_links__speaker__last_name",
+    ]
     filterset_class = VideoFilterSet
     ordering_fields = ["created_at", "title", "view_count", "duration"]
     ordering = ["-created_at"]
@@ -126,14 +136,14 @@ class VideoViewSet(viewsets.ModelViewSet):
         ]:
             return qs
 
+        prefetched = ["contributions__contributor", "overlays", "documents"]
+        if completion_settings.use_speaker:
+            prefetched += ["speaker_links__speaker", "speaker_links__role"]
+
         return (
             Video.objects.visible_for(user)
             .filter(id__in=qs)
-            .prefetch_related(
-                "contributions__contributor",
-                "overlays",
-                "documents",
-            )
+            .prefetch_related(*prefetched)
             .distinct()
         )
 

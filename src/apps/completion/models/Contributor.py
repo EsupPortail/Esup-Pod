@@ -7,36 +7,28 @@ import base64
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
+from .Person import Person
 
-class Contributor(models.Model):
+
+class Contributor(Person):
     """
-    Global directory of contributors.
-    Fusions the V4 concept of Contributor and Speaker.
+    Global directory of contributors: people who worked on videos
+    (author, director, technician...). People appearing in a video are Speakers.
     """
 
-    first_name = models.CharField(max_length=200, verbose_name=_("First name"))
-    last_name = models.CharField(max_length=200, verbose_name=_("Last name"))
     email_address = models.EmailField(
         null=True, blank=True, default="", verbose_name=_("Email address")
     )
     weblink = models.URLField(
         max_length=200, null=True, blank=True, verbose_name=_("Web link")
     )
-    created_at = models.DateTimeField(auto_now_add=True)
 
-    class Meta:
+    class Meta(Person.Meta):
         """Meta options for Contributor."""
 
+        abstract = False
         verbose_name = _("Contributor")
         verbose_name_plural = _("Contributors")
-        ordering = ["last_name", "first_name"]
-
-    def __str__(self):
-        return f"{self.first_name} {self.last_name}".strip()
-
-    @property
-    def full_name(self):
-        return f"{self.first_name} {self.last_name}".strip()
 
     def get_base_mail(self):
         """Returns base64 encoded email for anti-spam protection (like in V4)."""

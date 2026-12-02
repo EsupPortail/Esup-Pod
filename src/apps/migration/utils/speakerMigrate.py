@@ -1,21 +1,24 @@
-"""Esup-Pod -
-Migration des intervenants webtv -> Pod (Speakers -> Contributors).
-
-Ze4fg_speaker devient un Contributor, Ze4fg_speakerfunction fournit son
-job_title (tronqué à 200 caractères : ~4% des descriptions webtv dépassent
-la limite du modèle), et Ze4fg_video_speaker crée les Contribution
-(role="speaker") reliant Contributor et Video.
+"""
+Esup-Pod - Speaker migration.
 """
 
 from html import unescape
 
 from django.db import connections, transaction
 
-from src.apps.completion.models import Contribution, Contributor
+from src.apps.completion.models import Role, Speaker, VideoSpeaker
 from src.apps.migration.models import CompletionMapping, VideoMapping
 
 
-def _migrate_contributors(self, speakers, contributor_mapping):
+def _ensure_speaker_role():
+    """Makes sure the 'speaker' role exists and belongs to the speaker category."""
+    Role.objects.update_or_create(
+        code="speaker",
+        defaults={"label": "Speaker", "category": Role.Category.SPEAKER},
+    )
+
+
+def _migrate_speakers(self, speakers, speaker_mapping):
     """Migration helper."""
     created = 0
     errors = 0
@@ -23,22 +26,22 @@ def _migrate_contributors(self, speakers, contributor_mapping):
     for old_id, firstname, lastname in speakers:
 
         # skip si déjà migré
-        if old_id in contributor_mapping:
+        if old_id in speaker_mapping:
             continue
 
         try:
             with transaction.atomic():
-                contributor = Contributor.objects.create(
+                speaker = Speaker.objects.create(
                     first_name=(firstname or "")[:200],
                     last_name=(lastname or "")[:200],
                 )
 
                 CompletionMapping.objects.create(
                     old_id=old_id,
-                    new_id=contributor.id,
+                    new_id=speaker.id,
                 )
 
-                contributor_mapping[old_id] = contributor.id
+                speaker_mapping[old_id] = speaker.id
                 created += 1
 
         except Exception as e:
@@ -48,25 +51,25 @@ def _migrate_contributors(self, speakers, contributor_mapping):
     return created, errors
 
 
-def _build_function_mapping(functions, contributor_mapping):
+def _build_function_mapping(functions, speaker_mapping):
     """Migration helper."""
     function_mapping = {}
 
     for old_id, description, old_speaker_id in functions:
-        contributor_id = contributor_mapping.get(old_speaker_id)
+        speaker_id = speaker_mapping.get(old_speaker_id)
 
-        if not contributor_id:
+        if not speaker_id:
             continue
 
         function_mapping[old_id] = {
-            "contributor_id": contributor_id,
+            "speaker_id": speaker_id,
             "job_title": unescape(description or "")[:200],
         }
 
     return function_mapping
 
 
-def _migrate_contributions(self, links, function_mapping, video_mapping):
+def _migrate_video_speakers(self, links, function_mapping, video_mapping):
     """Migration helper."""
     created = skipped = errors = 0
 
@@ -81,10 +84,10 @@ def _migrate_contributions(self, links, function_mapping, video_mapping):
 
         try:
             with transaction.atomic():
-                _, created_flag = Contribution.objects.get_or_create(
+                _, created_flag = VideoSpeaker.objects.get_or_create(
                     video_id=new_video_id,
-                    contributor_id=data["contributor_id"],
-                    role="speaker",
+                    speaker_id=data["speaker_id"],
+                    role_id="speaker",
                     defaults={
                         "job_title": data["job_title"],
                     },
@@ -97,7 +100,7 @@ def _migrate_contributions(self, links, function_mapping, video_mapping):
             errors += 1
             self.stdout.write(
                 self.style.ERROR(
-                    f"Error creating contribution video={old_video_id} function={old_function_id}: {e}"
+                    f"Error creating video speaker video={old_video_id} function={old_function_id}: {e}"
                 )
             )
 
@@ -109,13 +112,15 @@ def speakerMigrate(self, *args, **kwargs):
     limit = kwargs.get("limit", 0)
 
     video_mapping = {m.old_id: m.new_id for m in VideoMapping.objects.all()}
-    contributor_mapping = {m.old_id: m.new_id for m in CompletionMapping.objects.all()}
+    speaker_mapping = {m.old_id: m.new_id for m in CompletionMapping.objects.all()}
 
     self.stdout.write(f"Videos mapped: {len(video_mapping)}")
-    self.stdout.write(f"Contributors already mapped: {len(contributor_mapping)}")
+    self.stdout.write(f"Speakers already mapped: {len(speaker_mapping)}")
+
+    _ensure_speaker_role()
 
     # -------------------------
-    # 1. SPEAKERS -> CONTRIBUTORS
+    # 1. SPEAKERS -> SPEAKERS
     # -------------------------
     with connections["webtv"].cursor() as cursor:
         query = "SELECT id, firstname, lastname FROM Ze4fg_speaker"
@@ -124,10 +129,8 @@ def speakerMigrate(self, *args, **kwargs):
         cursor.execute(query)
         speakers = cursor.fetchall()
 
-    created_contributors, contributor_errors = _migrate_contributors(
-        self, speakers, contributor_mapping
-    )
-    self.stdout.write(f"{created_contributors} contributors created")
+    created_speakers, speaker_errors = _migrate_speakers(self, speakers, speaker_mapping)
+    self.stdout.write(f"{created_speakers} speakers created")
 
     # -------------------------
     # 2. SPEAKERFUNCTION -> META INFOS
@@ -136,24 +139,24 @@ def speakerMigrate(self, *args, **kwargs):
         cursor.execute("SELECT id, description, speaker_id FROM Ze4fg_speakerfunction")
         functions = cursor.fetchall()
 
-    function_mapping = _build_function_mapping(functions, contributor_mapping)
+    function_mapping = _build_function_mapping(functions, speaker_mapping)
 
     # -------------------------
-    # 3. VIDEO SPEAKER -> CONTRIBUTION
+    # 3. VIDEO SPEAKER -> VIDEO SPEAKER
     # -------------------------
     with connections["webtv"].cursor() as cursor:
         cursor.execute("SELECT video_id, speakerfunction_id FROM Ze4fg_video_speaker")
         links = cursor.fetchall()
 
-    created, skipped, contribution_errors = _migrate_contributions(
+    created, skipped, link_errors = _migrate_video_speakers(
         self, links, function_mapping, video_mapping
     )
 
     self.stdout.write(
         self.style.SUCCESS(
-            f"Finished — {created_contributors} contributors, "
-            f"{created} contributions created, "
+            f"Finished — {created_speakers} speakers, "
+            f"{created} video speakers created, "
             f"{skipped} ignored, "
-            f"{contributor_errors + contribution_errors} errors"
+            f"{speaker_errors + link_errors} errors"
         )
     )
