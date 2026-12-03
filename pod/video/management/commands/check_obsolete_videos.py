@@ -333,7 +333,11 @@ class Command(BaseCommand):
             "[%s] %s"
             % (
                 __TITLE_SITE__,
-                _("Your videos have reached their deletion deadline"),
+                ngettext(
+                    "Your video has reached its deletion deadline.",
+                    "Your videos have reached their deletion deadline.",
+                    nb_videos,
+                ),
             ),
             striptags(msg_html),
             DEFAULT_FROM_EMAIL,
@@ -376,9 +380,9 @@ class Command(BaseCommand):
         msg_html += "<br>\n"
         msg_html += "<p>" + ngettext(
             "The following video will soon arrive at the deletion deadline and "
-            + "will be unpublished on the date indicated.",
+            + "will be archived (unpublished) on the date indicated.",
             "The following videos will soon arrive at the deletion deadline and "
-            + "will be unpublished on the indicated dates.",
+            + "will be archived (unpublished) on the indicated dates.",
             nb_videos,
         ) + "</p>"
 
@@ -497,11 +501,13 @@ class Command(BaseCommand):
 
     def get_page_obso_mail_block(self, video: Video, nb_videos: int = 1) -> str:
         """Return the html options block used when ENABLE_PAGE_OBSO_MAIL is on."""
-        custom_message_page_obso_mail = "<p>%s</p>" % _(
-            "You can choose to do an action on your videos:"
+        custom_message_page_obso_mail = "<p>%s</p>" % ngettext(
+            "You can choose to do an action on your video:",
+            "You can choose to do an action on your videos:",
+            nb_videos,
         )
         custom_message_page_obso_mail += self.html_options(video)
-        custom_message_page_obso_mail += "<p>%s</p>" % ngettext(
+        custom_message_page_obso_mail += "<p><b>%s</b></p>" % ngettext(
             "Unless you take action, your video will be archived (unpublished) "
             + "and may be deleted.",
             "Unless you take action, your videos will be archived (unpublished) "

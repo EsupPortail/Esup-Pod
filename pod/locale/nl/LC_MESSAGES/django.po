@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Pod\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-30 17:00+0000\n"
+"POT-Creation-Date: 2026-12-03 16:41+0000\n"
 "PO-Revision-Date: 2025-10-09 14:19+0200\n"
 "Last-Translator: obado <bado@unice.fr>\n"
 "Language-Team: \n"
@@ -8731,15 +8731,6 @@ msgstr ""
 msgid "A comment can’t be empty"
 msgstr ""
 
-#: pod/video/forms.py pod/video/templates/videos/archive_or_not.html
-msgid "Archive"
-msgstr ""
-
-#: pod/video/forms.py
-#, python-format
-msgid "Extend (Automatically by %(rrd)s days)"
-msgstr ""
-
 #: pod/video/forms.py
 #, python-format
 msgid ""
@@ -8782,6 +8773,15 @@ msgstr ""
 msgid ""
 "This video is not eligible for archiving because it does not contain enough "
 "information (title, description, discipline, keywords, etc.)."
+msgstr ""
+
+#: pod/video/forms.py pod/video/templates/videos/archive_or_not.html
+msgid "Archive"
+msgstr ""
+
+#: pod/video/forms.py
+#, python-format
+msgid "Extend (Automatically by %(rrd)s days)"
 msgstr ""
 
 #: pod/video/management/commands/check_obsolete_videos.py
@@ -8833,16 +8833,12 @@ msgid "Sending archiving/deletion mail to %(email)s for %(nb)s video(s)."
 msgstr ""
 
 #: pod/video/management/commands/check_obsolete_videos.py
-msgid "Your videos have reached their deletion deadline"
-msgstr ""
-
-#: pod/video/management/commands/check_obsolete_videos.py
 msgid ""
 "The following video will soon arrive at the deletion deadline and will be "
-"unpublished on the date indicated."
+"archived (unpublished) on the date indicated."
 msgid_plural ""
 "The following videos will soon arrive at the deletion deadline and will be "
-"unpublished on the indicated dates."
+"archived (unpublished) on the indicated dates."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -8886,8 +8882,10 @@ msgid "Choose an action for my video"
 msgstr ""
 
 #: pod/video/management/commands/check_obsolete_videos.py
-msgid "You can choose to do an action on your videos:"
-msgstr ""
+msgid "You can choose to do an action on your video:"
+msgid_plural "You can choose to do an action on your videos:"
+msgstr[0] ""
+msgstr[1] ""
 
 #: pod/video/management/commands/check_obsolete_videos.py
 msgid ""

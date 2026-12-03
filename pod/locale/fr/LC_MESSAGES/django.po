@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Pod\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-30 17:00+0000\n"
+"POT-Creation-Date: 2026-12-03 16:41+0000\n"
 "PO-Revision-Date: \n"
 "Last-Translator: obado <bado@unice.fr>\n"
 "Language-Team: Pod Team cotech-esup-pod@esup-portail.org\n"
@@ -9360,15 +9360,6 @@ msgstr "Une note ne peut pas être vide"
 msgid "A comment can’t be empty"
 msgstr "Un commentaire ne peut pas être vide"
 
-#: pod/video/forms.py pod/video/templates/videos/archive_or_not.html
-msgid "Archive"
-msgstr "Archiver"
-
-#: pod/video/forms.py
-#, python-format
-msgid "Extend (Automatically by %(rrd)s days)"
-msgstr "Prolonger (Automatiquement de %(rrd)s jours)"
-
 #: pod/video/forms.py
 #, python-format
 msgid ""
@@ -9424,6 +9415,15 @@ msgstr ""
 "Cette vidéo n’est pas éligible à l’archivage car elle ne comporte pas assez "
 "d’informations (titre, description, discipline, mots-clés etc.)."
 
+#: pod/video/forms.py pod/video/templates/videos/archive_or_not.html
+msgid "Archive"
+msgstr "Archiver"
+
+#: pod/video/forms.py
+#, python-format
+msgid "Extend (Automatically by %(rrd)s days)"
+msgstr "Prolonger (Automatiquement de %(rrd)s jours)"
+
 #: pod/video/management/commands/check_obsolete_videos.py
 #: pod/video/management/commands/respite_launcher.py
 msgid "An Error occurred while processing."
@@ -9457,7 +9457,7 @@ msgstr[1] "Vos vidéos arrivent bientôt à leur date limite de suppression."
 
 #: pod/video/management/commands/check_obsolete_videos.py
 msgid "Archived videos:"
-msgstr "Vidéos archivées"
+msgstr "Vidéos archivées :"
 
 #: pod/video/management/commands/check_obsolete_videos.py
 msgid "(additional owner)"
@@ -9465,31 +9465,27 @@ msgstr "(propriétaire additionnel)"
 
 #: pod/video/management/commands/check_obsolete_videos.py
 msgid "Deleted videos:"
-msgstr "Supprimer la vidéo"
+msgstr "Vidéo supprimées :"
 
 #: pod/video/management/commands/check_obsolete_videos.py
 #, python-format
 msgid "Sending archiving/deletion mail to %(email)s for %(nb)s video(s)."
 msgstr ""
-"Envoi du courriel d'archivage/suppression à %(email)s pour %(nb)s video(s)."
-
-#: pod/video/management/commands/check_obsolete_videos.py
-msgid "Your videos have reached their deletion deadline"
-msgstr "Votre vidéo a atteint sa la date limite de suppression."
+"Envoi du courriel d’archivage/suppression à %(email)s pour %(nb)s video(s)."
 
 #: pod/video/management/commands/check_obsolete_videos.py
 msgid ""
 "The following video will soon arrive at the deletion deadline and will be "
-"unpublished on the date indicated."
+"archived (unpublished) on the date indicated."
 msgid_plural ""
 "The following videos will soon arrive at the deletion deadline and will be "
-"unpublished on the indicated dates."
+"archived (unpublished) on the indicated dates."
 msgstr[0] ""
 "La vidéo suivante arrive bientôt à la date limite de suppression et sera "
-"dépubliée à la date indiquée."
+"archivée (dépubliée) à la date indiquée."
 msgstr[1] ""
 "Les vidéos suivantes arrivent bientôt à leur date limite de suppression et "
-"seront dépubliées aux dates indiquées."
+"seront archivées (dépubliées) aux dates indiquées."
 
 #: pod/video/management/commands/check_obsolete_videos.py
 msgid ""
@@ -9537,8 +9533,10 @@ msgid "Choose an action for my video"
 msgstr "Choisir une action pour ma vidéo"
 
 #: pod/video/management/commands/check_obsolete_videos.py
-msgid "You can choose to do an action on your videos:"
-msgstr "Vous pouvez choisir d’effectuer une action sur votre/vos vidéo(s) :"
+msgid "You can choose to do an action on your video:"
+msgid_plural "You can choose to do an action on your videos:"
+msgstr[0] "Vous pouvez choisir d’effectuer une action sur votre vidéo :"
+msgstr[1] "Vous pouvez choisir d’effectuer une action sur vos vidéos :"
 
 #: pod/video/management/commands/check_obsolete_videos.py
 msgid ""
