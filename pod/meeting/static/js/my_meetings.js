@@ -99,7 +99,8 @@ document.addEventListener("click", async (event) => {
     !startLink ||
     startLink.classList.contains("d-none") ||
     card.dataset.meetingPending
-  ) return;
+  )
+    return;
 
   card.dataset.meetingPending = "true";
   try {
