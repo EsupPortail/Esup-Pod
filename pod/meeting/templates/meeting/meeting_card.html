@@ -1,6 +1,7 @@
 {% load i18n l10n %}
 {% spaceless %}
-<div class="card box-shadow pod-card--video meeting-card {% if meeting.is_personal %}meeting-card-personal{% endif %} {% if not meeting.is_active %}meeting-card-inactive{% endif %}">
+<div class="card box-shadow pod-card--video meeting-card {% if meeting.is_personal %}meeting-card-personal{% endif %} {% if not meeting.is_personal and not meeting.list_scheduled and not meeting.is_running %}meeting-card-inactive{% endif %}"
+     data-meeting-status-url="{% url 'meeting:status' meeting.meeting_id %}" data-meeting-scheduled="{{ meeting.list_scheduled|yesno:'true,false' }}">
   <!-- meeting_card.html -->
   <div class="card-header">
     <div class="d-flex justify-content-between align-items-center meeting-header-card">
@@ -11,11 +12,7 @@
             {{ meeting.owner.get_full_name }}
           {% endif %}
         {% else %}
-          {% if meeting.recurrence %}
-            {{meeting.next_occurrence_from_today}} {% localize on %}{{ meeting.start_at|time }}{% endlocalize %}
-          {% else %}
-            {% localize on %}{{ meeting.start_at }}{% endlocalize %}
-          {% endif %}
+          {% localize on %}{{ meeting.list_start }}{% endlocalize %}
         {% endif %}
       </small>
       <span class="text-muted small d-flex">
@@ -40,8 +37,9 @@
             <i class="bi bi-lock" aria-hidden="true"></i>
           </span>
         {% endif %}
-        {% if not meeting.is_active %}
-          <span class="mx-1" data-bs-toggle="tooltip" data-bs-placement="top" title="{% trans 'This meeting is inactive' %}">
+        {% if not meeting.is_personal %}
+          <span class="mx-1{% if meeting.list_scheduled or meeting.is_running %} d-none{% endif %}" data-meeting-inactive
+            data-bs-toggle="tooltip" data-bs-placement="top" title="{% trans 'This meeting is inactive' %}">
             <i class="bi bi-archive" aria-hidden="true"></i>
           </span>
         {% endif %}
@@ -49,8 +47,8 @@
     </div>
   </div>
   <div class="card-thumbnail">
-    <a class="link-center-pod" href="{% url 'meeting:join' meeting.meeting_id %}" title="{{ meeting.name }}" target="_blank" data-bs-toggle="tooltip" data-bs-placement="top" data-meeting-open></a>
-      <img class="card-img-top" src="{{ DEFAULT_MEETING_THUMBNAIL }}" alt="" loading="lazy">
+    <a class="link-center-pod" href="{% url 'meeting:join' meeting.meeting_id %}" title="{{ meeting.name }}" target="_blank" data-bs-toggle="tooltip" data-bs-placement="top" data-meeting-open>
+      <img class="card-img-top d-block bg-transparent" src="{{ DEFAULT_MEETING_THUMBNAIL }}" alt="" loading="lazy">
     </a>
   </div>
   <div class="card-body px-3 py-2">
@@ -60,11 +58,11 @@
       </footer>
     {% endif %}
 
-    {% with is_running=meeting.get_is_meeting_running %}
-      <div class="btn-group{% if not is_running %} d-none{% endif %}" role="group" data-meeting-running-actions>
+    {% with is_running=meeting.is_running %}
+      <div class="d-flex gap-2{% if not is_running %} d-none{% endif %}" role="group" data-meeting-running-actions>
         {% if meeting.is_webinar and use_meeting_webinar %}
-          <a class="btn btn-primary btn-sm" href="{% url 'meeting:join' meeting.meeting_id %}" data-bs-toggle="modal" data-bs-target="#meetingModal"
-          data-bs-meeting-id="{{meeting.meeting_id}}" data-bs-meeting-title="{{meeting.name}}"
+          <a class="btn btn-primary btn-sm d-flex align-items-center flex-shrink-0" href="{% url 'meeting:join' meeting.meeting_id %}" data-bs-toggle="modal" data-bs-target="#meetingModal"
+          data-bs-meeting-title="{{meeting.name}}"
           data-bs-meeting-end-url="{% url 'meeting:end' meeting.meeting_id %}"
           data-bs-meeting-info-url="{% url 'meeting:get_meeting_info' meeting.meeting_id %}"
           data-bs-meeting-webinar="{{meeting.is_webinar}}"
@@ -74,33 +72,30 @@
           aria-label="{% trans 'Show webinar informations' %}">
             <span data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-original-title="{% trans 'Show webinar informations' %}"><i class="bi bi-person-video2 pod-add" aria-hidden="true"></i></span>
           </a>
-          <a class="btn btn-primary btn-sm mx-1 meeting-nowrap" href="{% url 'meeting:join' meeting.meeting_id %}" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-original-title="{% trans 'Join the webinar' %}">
+          <a class="btn btn-primary btn-sm flex-grow-1 text-break" href="{% url 'meeting:join' meeting.meeting_id %}" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-original-title="{% trans 'Join the webinar' %}">
             <span><i class="bi bi-play pod-add" aria-hidden="true"></i>{% trans "Join the webinar" %}</span>
           </a>
         {% else %}
-          <a class="btn btn-primary btn-sm" href="{% url 'meeting:join' meeting.meeting_id %}" data-bs-toggle="modal" data-bs-target="#meetingModal"
-          data-bs-meeting-id="{{meeting.meeting_id}}" data-bs-meeting-title="{{meeting.name}}"
+          <a class="btn btn-primary btn-sm d-flex align-items-center flex-shrink-0" href="{% url 'meeting:join' meeting.meeting_id %}" data-bs-toggle="modal" data-bs-target="#meetingModal"
+          data-bs-meeting-title="{{meeting.name}}"
           data-bs-meeting-end-url="{% url 'meeting:end' meeting.meeting_id %}" data-bs-meeting-info-url="{% url 'meeting:get_meeting_info' meeting.meeting_id %}"
           data-bs-meeting-webinar="False" aria-label="{% trans 'Show meeting informations' %}">
             <span data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-original-title="{% trans 'Show meeting informations' %}"><i class="bi bi-person-video2 pod-add" aria-hidden="true"></i></span>
           </a>
-          <a class="btn btn-primary btn-sm mx-1 meeting-nowrap" href="{% url 'meeting:join' meeting.meeting_id %}" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-original-title="{% trans "Join the meeting" %}">
+          <a class="btn btn-primary btn-sm flex-grow-1 text-break" href="{% url 'meeting:join' meeting.meeting_id %}" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-original-title="{% trans "Join the meeting" %}">
             <span><i class="bi bi-play pod-add" aria-hidden="true"></i>{% trans "Join the meeting" %}</span>
           </a>
         {% endif %}
       </div>
-      {% if not is_running %}
-        {% if meeting.is_webinar and use_meeting_webinar %}
-          {% trans "Start the webinar" as start %}
-        {% else %}
-          {% trans "Start the meeting" as start %}
-        {% endif %}
-        <a class="btn btn-primary btn-sm link-center-pod text-white" href="{% url 'meeting:join' meeting.meeting_id %}"
-          data-meeting-open data-meeting-status-url="{% url 'meeting:status' meeting.meeting_id %}"
-          target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-original-title="{{ start }}">
-          <i class="bi bi-play-fill pod-add" aria-hidden="true"></i><span>{{ start }}</span>
-        </a>
+      {% if meeting.is_webinar and use_meeting_webinar %}
+        {% trans "Start the webinar" as start %}
+      {% else %}
+        {% trans "Start the meeting" as start %}
       {% endif %}
+      <a class="btn btn-primary btn-sm w-100 text-break link-center-pod text-white{% if is_running %} d-none{% endif %}" href="{% url 'meeting:join' meeting.meeting_id %}"
+        data-meeting-open data-meeting-start-action target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-original-title="{{ start }}">
+        <i class="bi bi-play-fill pod-add" aria-hidden="true"></i><span>{{ start }}</span>
+      </a>
     {% endwith %}
   </div>
 </div>

@@ -1,0 +1,14 @@
+<dl class="meeting-detail-fields mb-0">
+  {% for label, value in fields.items %}
+    <div class="text-break">
+      <dt>{{ label }}</dt>
+      <dd class="mb-0">
+        {% if value.items %}
+          {% include 'meeting/meeting_detail_fields.html' with fields=value only %}
+        {% else %}
+          {{ value }}
+        {% endif %}
+      </dd>
+    </div>
+  {% endfor %}
+</dl>

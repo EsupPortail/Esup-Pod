@@ -7,8 +7,9 @@ from django.contrib.auth.models import User
 from django.contrib.sites.models import Site
 from django.test import Client, TestCase
 from django.urls import reverse
+from django.utils import timezone
 
-from pod.live.models import Broadcaster, Building
+from pod.live.models import Broadcaster, Building, Event
 from pod.meeting.models import LiveGateway, Livestream, Meeting, MeetingSessionLog
 from pod.meeting.webinar_utils import manage_webinar
 from pod.video.models import Type
@@ -143,14 +144,79 @@ class WebinarJoinTests(TestCase):
         self.assert_joined(self.client)
         self.gateway_get.reset_mock()
 
-        response = self.other_browser.get(
-            reverse("meeting:restart_live", args=[self.meeting.meeting_id])
-        )
+        url = reverse("meeting:restart_live", args=[self.meeting.meeting_id])
+        with patch("pod.meeting.views.time.sleep"):
+            response = self.other_browser.post(url)
 
         self.assertEqual(response.status_code, 302)
         self.assertEqual(self.gateway_actions(), ["stop", "start", "chat"])
         self.assertEqual(self.stop_thread.call_count, 2)
         self.livestream.refresh_from_db()
+        self.assertEqual(self.livestream.status, 1)
+
+    def test_webinar_commands_require_post(self):
+        """Reject GET requests to webinar commands without contacting the gateway."""
+        for action in ("end_live", "restart_live", "toggle_chat"):
+            with self.subTest(action=action):
+                url = reverse(f"meeting:{action}", args=[self.meeting.meeting_id])
+                self.assertEqual(self.client.get(url).status_code, 405)
+        self.gateway_get.assert_not_called()
+
+    def disable_webinar(self):
+        """Submit the meeting form with webinar mode disabled."""
+        start = timezone.localtime(self.meeting.start_at)
+        self.user.is_superuser = True
+        self.user.save(update_fields=["is_superuser"])
+        return self.client.post(
+            reverse("meeting:edit", args=[self.meeting.meeting_id]),
+            {
+                "name": self.meeting.name,
+                "owner": self.user.pk,
+                "start": start.date().isoformat(),
+                "start_time": "14:00:00",
+                "expected_duration": "2",
+                "attendee_password": "guest-password",
+                "welcome_text": "Welcome",
+                "frequency": "1",
+                "voice_bridge": self.meeting.voice_bridge,
+                "monthly_type": "date_day",
+                "max_participants": "100",
+            },
+            HTTP_ACCEPT_LANGUAGE="en",
+        )
+
+    def test_disabling_a_webinar_stops_and_removes_its_live_event(self):
+        """Keep the meeting and remove the live event once the gateway stops."""
+        event_id = self.livestream.event_id
+        self.meeting.enable_chat = True
+        self.meeting.save(update_fields=["enable_chat"])
+        self.assert_joined(self.client)
+        self.gateway_get.reset_mock()
+
+        response = self.disable_webinar()
+
+        if response.context:
+            self.fail(response.context["form"].errors.as_text())
+        self.assertRedirects(
+            response, reverse("meeting:my_meetings"), fetch_redirect_response=False
+        )
+        self.meeting.refresh_from_db()
+        self.assertFalse(self.meeting.is_webinar)
+        self.assertFalse(Livestream.objects.filter(meeting=self.meeting).exists())
+        self.assertFalse(Event.objects.filter(pk=event_id).exists())
+        self.assertEqual(self.gateway_actions(), ["stop"])
+
+    def test_disabling_a_webinar_keeps_the_live_event_if_the_gateway_fails(self):
+        """Keep the webinar and live event available for retry when stopping fails."""
+        self.assert_joined(self.client)
+        self.gateway_get.side_effect = requests.RequestException("Gateway unavailable")
+
+        response = self.disable_webinar()
+
+        self.assertContains(response, "Gateway unavailable")
+        self.meeting.refresh_from_db()
+        self.livestream.refresh_from_db()
+        self.assertTrue(self.meeting.is_webinar)
         self.assertEqual(self.livestream.status, 1)
 
     def test_stopped_livestream_can_start_again(self):

@@ -3,9 +3,8 @@
 import random
 from datetime import datetime
 from http import HTTPStatus
-from importlib import reload
 from tempfile import TemporaryDirectory
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import requests
 from django.conf import settings
@@ -47,22 +46,26 @@ class meeting_TestView(TestCase):
         self.assertEqual(response.status_code, 302)
         self.user = User.objects.get(username="pod")
         self.client.force_login(self.user)
-        response = self.client.get(url)
+        with patch.object(Meeting, "get_is_meeting_running") as check_status:
+            response = self.client.get(url)
+        check_status.assert_not_called()
         self.assertEqual(response.status_code, HTTPStatus.OK)
+        self.assertNotContains(response, 'data-meeting-group-link="past"')
         list_id = [meeting.id for meeting in response.context["meetings"]]
         self.assertEqual(
             list_id,
             list(
                 self.user.owner_meeting.all()
                 .values_list("id", flat=True)
-                .order_by("-is_personal", "-start_at")
+                .order_by("is_personal", "start_at")
             ),
         )
+        response = self.client.get(url, {"all": "true"})
+        self.assertContains(response, 'data-meeting-group-link="past" hidden')
         print(" --->  test_meeting_TestView_get_request of meeting_TestView: OK!")
 
-    @override_settings(DEBUG=True, RESTRICT_EDIT_MEETING_ACCESS_TO_STAFF_ONLY=True)
+    @patch.object(views, "RESTRICT_EDIT_MEETING_ACCESS_TO_STAFF_ONLY", True)
     def test_meeting_TestView_get_request_restrict(self):
-        reload(views)
         self.client = Client()
         url = reverse("meeting:my_meetings", kwargs={})
         response = self.client.get(url)
@@ -81,12 +84,72 @@ class meeting_TestView(TestCase):
             list(
                 self.user.owner_meeting.all()
                 .values_list("id", flat=True)
-                .order_by("-is_personal", "-start_at")
+                .order_by("is_personal", "start_at")
             ),
         )
         print(
             " --->  test_meeting_TestView_get_request_restrict ",
             "of meeting_TestView: OK!",
+        )
+
+    def test_list_groups_meetings_and_sorts_by_next_occurrence(self):
+        """Prioritize active sections and sort future meetings by their next occurrence."""
+        owner = User.objects.get(username="pod")
+        self.client.force_login(owner)
+        now = timezone.now()
+        hour = timezone.timedelta(hours=1)
+        regular = Meeting.objects.create(
+            name="Next meeting", owner=owner, start_at=now + hour
+        )
+        recurring = Meeting.objects.create(
+            name="Recurring meeting",
+            owner=owner,
+            start_at=now - timezone.timedelta(days=4) + 3 * hour,
+            recurrence=Meeting.DAILY,
+            frequency=2,
+        )
+        recurring.additional_owners.add(
+            owner, User.objects.create_user(username="cohost")
+        )
+        past = Meeting.objects.create(
+            name="Past meeting", owner=owner, start_at=now - 3 * hour
+        )
+        running = Meeting.objects.create(
+            name="Running meeting", owner=owner, start_at=now - 3 * hour, is_running=True
+        )
+        url = reverse("meeting:my_meetings")
+
+        response = self.client.get(url, HTTP_ACCEPT_LANGUAGE="en")
+        groups = response.context["meeting_groups"]
+        self.assertTrue(groups["personal"][0].is_personal)
+        self.assertEqual(groups["running"], [running])
+        self.assertEqual(groups["upcoming"][-2:], [regular, recurring])
+        self.assertEqual(groups["past"], [])
+        self.assertNotContains(response, 'data-meeting-group-link="past"')
+        for group, title in (
+            ("running", "Current event"),
+            ("upcoming", "Coming events"),
+            ("personal", "Personal meeting room"),
+        ):
+            self.assertContains(
+                response,
+                f'<a class="btn btn-outline-secondary btn-sm" href="#meeting-group-{group}" '
+                f'data-meeting-group-link="{group}">{title}</a>',
+                html=True,
+            )
+        headings = [
+            response.content.index(f'id="meeting-group-{group}"'.encode())
+            for group in ("running", "upcoming", "personal", "past")
+        ]
+        self.assertEqual(headings, sorted(headings))
+
+        response = self.client.get(url, {"all": "true"}, HTTP_ACCEPT_LANGUAGE="en")
+        self.assertEqual(response.context["meeting_groups"]["past"], [past])
+        self.assertContains(
+            response,
+            '<a class="btn btn-outline-secondary btn-sm" href="#meeting-group-past" '
+            'data-meeting-group-link="past">Past events</a>',
+            html=True,
         )
 
 
@@ -518,6 +581,61 @@ class MeetingDeleteTestView(TestCase):
         self.assertEqual(Meeting.objects.all().count(), 1)
         print(" --->  test_meeting_delete_post_request of MeetingDeleteTestView: OK!")
 
+    def test_delayed_bbb_status_does_not_restore_deleted_meeting(self):
+        """Keep the meeting deleted when a pending BBB status check completes."""
+        meeting = Meeting.objects.get(name="test")
+        self.client.force_login(meeting.owner)
+        delete_url = reverse("meeting:delete", args=(meeting.meeting_id,))
+
+        def finish_status_request(url, *, timeout):
+            """Delete the meeting before BBB reports that its room is running."""
+            response = self.client.post(delete_url, {"agree": True})
+            self.assertEqual(response.status_code, HTTPStatus.FOUND)
+            return Mock(
+                status_code=HTTPStatus.OK,
+                content=b"<response><returncode>SUCCESS</returncode>"
+                b"<running>true</running></response>",
+            )
+
+        with (
+            patch("pod.meeting.models.TEST_SETTINGS", False),
+            patch("pod.meeting.models.requests.get", side_effect=finish_status_request),
+        ):
+            response = self.client.get(
+                reverse("meeting:status", args=(meeting.meeting_id,))
+            )
+
+        self.assertFalse(Meeting.objects.filter(pk=meeting.pk).exists())
+        self.assertEqual(response.json(), {"status": False})
+        response = self.client.get(reverse("meeting:my_meetings"), {"all": "true"})
+        self.assertNotIn(meeting, response.context["meetings"])
+
+    def test_delayed_bbb_creation_does_not_restore_deleted_meeting(self):
+        """Reject the join when the meeting vanished while BBB opened the room."""
+        meeting = Meeting.objects.get(name="test")
+        self.client.force_login(meeting.owner)
+        delete_url = reverse("meeting:delete", args=(meeting.meeting_id,))
+
+        def finish_create_request(url):
+            """Delete the meeting before BBB confirms that its room was created."""
+            response = self.client.post(delete_url, {"agree": True})
+            self.assertEqual(response.status_code, HTTPStatus.FOUND)
+            return Mock(
+                status_code=HTTPStatus.OK,
+                content=b"<response><returncode>SUCCESS</returncode>"
+                b"<internalMeetingID>bbb-session</internalMeetingID></response>",
+            )
+
+        with patch.object(
+            Meeting, "get_create_response", side_effect=finish_create_request
+        ):
+            response = self.client.get(
+                reverse("meeting:join", args=(meeting.meeting_id,))
+            )
+
+        self.assertFalse(Meeting.objects.filter(pk=meeting.pk).exists())
+        self.assertEqual(response.status_code, HTTPStatus.NOT_FOUND)
+
 
 class MeetingJoinTestView(TestCase):
     """List of view tests for joining a meeting.
@@ -597,6 +715,19 @@ class MeetingJoinTestView(TestCase):
             "Please ask the meeting owner for a new link.",
             status_code=HTTPStatus.FORBIDDEN,
         )
+
+    def test_existing_invitation_links_still_resolve(self):
+        """Resolve both a stored legacy ID and an older title in an invitation URL."""
+        meeting = Meeting.objects.get(name="test")
+        legacy_id = "9999-original-id"
+        Meeting.objects.filter(pk=meeting.pk).update(meeting_id=legacy_id)
+
+        for meeting_id in (legacy_id, f"{meeting.pk:04d}-old-title"):
+            with self.subTest(meeting_id=meeting_id):
+                url = reverse("meeting:join", args=(meeting_id, meeting.get_hashkey()))
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, HTTPStatus.OK)
+                self.assertEqual(response.context["meeting"], meeting)
 
     def test_meeting_join_valid_direct_access(self):
         """Keep valid direct links usable without asking for the meeting password."""
@@ -797,6 +928,22 @@ class MeetingStatusTestView(TestCase):
         Meeting.objects.create(id=1, name="test", owner=user, site=site)
         print(" --->  SetUp of MeetingStatusTestView: OK!")
 
+    def test_status_timeout_keeps_the_last_known_state(self):
+        """Report an unavailable status without altering the cached running flag."""
+        meeting = Meeting.objects.get(name="test")
+        Meeting.objects.filter(pk=meeting.pk).update(is_running=True)
+        url = reverse("meeting:status", args=(meeting.meeting_id,))
+        with (
+            patch("pod.meeting.models.TEST_SETTINGS", False),
+            patch("pod.meeting.models.requests.get", side_effect=requests.Timeout) as get,
+        ):
+            response = self.client.get(url)
+        self.assertEqual(response.status_code, HTTPStatus.SERVICE_UNAVAILABLE)
+        self.assertEqual(response.json(), {"status": None})
+        self.assertGreater(get.call_args.kwargs["timeout"], 0)
+        meeting.refresh_from_db()
+        self.assertTrue(meeting.is_running)
+
     def test_meeting_status_get_request(self):
         self.client = Client()
         # check meeting
@@ -840,38 +987,55 @@ class MeetingEndTestView(TestCase):
         user2.owner.save()
         print(" --->  SetUp of MeetingEndTestView: OK!")
 
-    def test_meeting_end_get_request(self):
-        self.client = Client()
-        # check auth
-        url = reverse("meeting:end", kwargs={"meeting_id": "slugauhasard"})
-        response = self.client.get(url)
-        self.assertEqual(response.status_code, 302)  # not auth
-        # check meeting
-        self.user2 = User.objects.get(username="pod2")
-        self.client.force_login(self.user2)
-        url = reverse("meeting:end", kwargs={"meeting_id": "slugauhasard"})
-        response = self.client.get(url)
-        self.assertEqual(response.status_code, 404)
-
-        # check access right with user2
+    def test_end_requires_an_authorized_post(self):
+        """Permit an authorized POST and call BBB exactly once."""
         meeting = Meeting.objects.get(name="test")
-        url = reverse("meeting:end", kwargs={"meeting_id": meeting.meeting_id})
-        response = self.client.get(url)
-        self.assertEqual(response.status_code, 403)  # permission denied
+        url = reverse("meeting:end", args=(meeting.meeting_id,))
+        with patch.object(Meeting, "end", return_value=True) as end:
+            self.assertEqual(self.client.post(url).status_code, HTTPStatus.FOUND)
+            self.client.force_login(User.objects.get(username="pod2"))
+            self.assertEqual(self.client.post(url).status_code, HTTPStatus.FORBIDDEN)
+            self.client.force_login(meeting.owner)
+            self.assertEqual(
+                self.client.get(url).status_code, HTTPStatus.METHOD_NOT_ALLOWED
+            )
+            end.assert_not_called()
 
-        self.user = User.objects.get(username="pod")
-        self.client.force_login(self.user)
-        response = self.client.get(url)
+            response = self.client.post(url, HTTP_X_REQUESTED_WITH="XMLHttpRequest")
 
+        self.assertEqual(response.json(), {"end": True, "msg": ""})
+        end.assert_called_once()
+
+    def test_end_returns_the_bbb_error_without_retrying(self):
+        """Return the BBB error from the first and only attempt."""
+        meeting = Meeting.objects.get(name="test")
+        self.client.force_login(meeting.owner)
+        url = reverse("meeting:end", args=(meeting.meeting_id,))
+        with patch.object(
+            Meeting, "end", side_effect=ValueError({"error": "Unavailable"})
+        ) as end:
+            response = self.client.post(url, HTTP_X_REQUESTED_WITH="XMLHttpRequest")
+        self.assertFalse(response.json()["end"])
+        self.assertIn("Unavailable", response.json()["msg"])
+        end.assert_called_once()
+
+    def test_meeting_action_form_has_a_csrf_token(self):
+        """Submit the action with the CSRF token from the meetings page."""
+        meeting = Meeting.objects.get(name="test")
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(meeting.owner)
+        url = reverse("meeting:end", args=(meeting.meeting_id,))
+        page = client.get(reverse("meeting:my_meetings"))
+        self.assertContains(page, 'name="csrfmiddlewaretoken"')
+        self.assertEqual(client.post(url).status_code, HTTPStatus.FORBIDDEN)
+        with patch.object(Meeting, "end", return_value=True) as end:
+            response = client.post(
+                url, {"csrfmiddlewaretoken": client.cookies["csrftoken"].value}
+            )
         self.assertRedirects(
-            response,
-            reverse("meeting:my_meetings"),
-            status_code=302,
-            target_status_code=200,
-            msg_prefix="",
-            fetch_redirect_response=True,
+            response, reverse("meeting:my_meetings"), fetch_redirect_response=False
         )
-        print(" --->  test_meeting_end_get_request of MeetingEndTestView: OK!")
+        end.assert_called_once()
 
 
 class MeetingRecordingTestView(TestCase):
@@ -1030,13 +1194,69 @@ class MeetingGetInfoTestView(TestCase):
         )
         response = self.client.get(url)
         self.assertEqual(response.status_code, 403)  # permission denied
+        response = self.client.get(url, {"format": "html"})
+        self.assertEqual(response.status_code, HTTPStatus.FORBIDDEN)
 
         self.user = User.objects.get(username="pod")
         self.client.force_login(self.user)
-        response = self.client.get(url)
-        # meeting is not running in test, we just check that is http correct
+        with patch.object(
+            Meeting, "get_meeting_info", return_value={"meetingName": "test"}
+        ):
+            response = self.client.get(url, HTTP_ACCEPT_LANGUAGE="en")
         self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"info": {"Meeting name": "test"}, "msg": ""})
         print(" --->  test_meeting_get_info_get_request of MeetingGetInfoTestView: OK!")
+
+    def test_meeting_details_render_statistics_and_attendees(self):
+        """Render the configured fields and both kinds of attendee with localized labels."""
+        meeting = Meeting.objects.get(name="test")
+        self.client.force_login(meeting.owner)
+        url = reverse("meeting:get_meeting_info", args=(meeting.meeting_id,))
+        info = {
+            "meetingName": meeting.name,
+            "hasUserJoined": "true",
+            "recording": "false",
+            "participantCount": "2",
+            "listenerCount": "0",
+            "moderatorCount": "1",
+            "attendees": {
+                "attendee__1": {"fullName": "Camille <guest>", "role": "MODERATOR"},
+                "attendee__2": {"fullName": "Morgan", "role": "VIEWER"},
+            },
+        }
+
+        with patch.object(Meeting, "get_meeting_info", return_value=info):
+            response = self.client.get(url, {"format": "html"}, HTTP_ACCEPT_LANGUAGE="en")
+
+        self.assertTemplateUsed(response, "meeting/meeting_details.html")
+        self.assertContains(response, "Listener count")
+        self.assertEqual(response.context["statistics"][1]["value"], "0")
+        self.assertContains(response, "<strong>Yes</strong>", html=True)
+        self.assertContains(response, "<strong>No</strong>", html=True)
+        self.assertContains(response, "Camille &lt;guest&gt;")
+        self.assertContains(response, "Morgan")
+        self.assertContains(response, "Moderators")
+        self.assertContains(response, "Viewer")
+
+    def test_meeting_details_empty_and_unavailable(self):
+        """Handle an empty attendee list and a BBB service failure in the dialog."""
+        meeting = Meeting.objects.get(name="test")
+        self.client.force_login(meeting.owner)
+        url = reverse("meeting:get_meeting_info", args=(meeting.meeting_id,))
+
+        with patch.object(Meeting, "get_meeting_info", return_value={"attendees": ""}):
+            response = self.client.get(url, {"format": "html"}, HTTP_ACCEPT_LANGUAGE="en")
+        self.assertContains(
+            response,
+            '<p class="small mb-0 p-3 meeting-detail-empty">None</p>',
+            html=True,
+        )
+
+        with patch.object(
+            Meeting, "get_meeting_info", side_effect=ValueError({"error": "BBB"})
+        ):
+            response = self.client.get(url, {"format": "html"})
+        self.assertEqual(response.status_code, HTTPStatus.BAD_GATEWAY)
 
 
 class MeetingEndCallbackTestView(TestCase):

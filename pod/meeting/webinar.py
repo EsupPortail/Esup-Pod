@@ -288,7 +288,9 @@ def stop_rtmp_gateway(meet_id: int, livestream_id: int) -> None:
     params = {
         "room": room,
     }
-    response = requests.get(sipmediagw_url, params=params, headers=headers, verify=False)
+    response = requests.get(
+        sipmediagw_url, params=params, headers=headers, verify=False, timeout=10
+    )
     # Output in JSON (ex: {"res": "Container gw0 Stopping =>... Container gw0 Removed"})
     json_response = json.loads(response.text)
 

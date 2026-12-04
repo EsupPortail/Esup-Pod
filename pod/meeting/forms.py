@@ -22,7 +22,7 @@ from pod.main.forms_utils import (
     OwnerWidget,
     add_placeholder_and_asterisk,
 )
-from pod.meeting.webinar import start_webinar, stop_webinar, toggle_rtmp_gateway
+from pod.meeting.webinar import start_webinar, toggle_rtmp_gateway
 
 from .models import InternalRecording, Meeting
 from .utils import meeting_recording_disabled
@@ -522,27 +522,20 @@ class MeetingForm(forms.ModelForm):
         self.enable_chat_has_changed()
 
     def is_webinar_has_changed(self):
-        """Manage when user has changed is_webinar field and disable the webinar mode."""
-        if self.instance.pk is not None and "is_webinar" in self.cleaned_data:
-            if self.instance.is_webinar != self.cleaned_data["is_webinar"]:
-                # Disable webinar mode when meeting running
-                if (
-                    self.instance.get_is_meeting_running() is True
-                    and self.cleaned_data["is_webinar"] is False
-                ):
-                    # Stop the webinar in this case
-                    stop_webinar(self.request, self.instance.id)
-                # Enable webinar mode when meeting running and owner
-                if (
-                    self.instance.get_is_meeting_running() is True
-                    and self.cleaned_data["is_webinar"] is True
-                    and self.instance.owner == self.request.user
-                ):
-                    # Start the webinar in this case
-                    start_webinar(self.request, self.instance.id)
+        """Start webinar mode when the owner enables it during a meeting."""
+        if (
+            self.instance.pk is not None
+            and not self.instance.is_webinar
+            and self.cleaned_data.get("is_webinar") is True
+            and self.instance.owner == self.request.user
+            and self.instance.get_is_meeting_running() is True
+        ):
+            start_webinar(self.request, self.instance.id)
 
     def enable_chat_has_changed(self):
         """Manage when user has changed enable_chat field."""
+        if self.cleaned_data.get("is_webinar") is False:
+            return
         if self.instance.pk is not None and "enable_chat" in self.cleaned_data:
             if self.instance.enable_chat != self.cleaned_data["enable_chat"]:
                 if self.instance.get_is_meeting_running() is True:
