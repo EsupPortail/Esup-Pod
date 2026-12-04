@@ -234,7 +234,7 @@ class HomepageItemSerializer(serializers.ModelSerializer):
         """HomepageItemSerializer metadata."""
 
         model = HomepageItem
-        fields = ["id", "homepage", "video"]
+        fields = ["id", "homepage", "video", "is_highlighted"]
         read_only_fields = ["id"]
 
     def validate(self, data):

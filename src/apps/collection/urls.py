@@ -18,7 +18,7 @@ router.register(r"channels", ChannelViewSet, basename="channel")
 router.register(r"themes", ThemeViewSet, basename="theme")
 router.register(r"playlists", PlaylistViewSet, basename="playlist")
 router.register(r"favorites", FavoriteViewSet, basename="favorite")
-router.register(r"homepage", HomepageViewSet, basename="homepage")
+router.register(r"homepages", HomepageViewSet, basename="homepage")
 
 urlpatterns = [
     path("", include(router.urls)),
