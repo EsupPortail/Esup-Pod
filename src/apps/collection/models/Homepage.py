@@ -5,6 +5,7 @@ Esup-Pod - Homepage model.
 from django.db import models
 from src.apps.video.models import Video
 from django.contrib.sites.models import Site
+from django.utils.translation import gettext_lazy as _
 
 
 class Homepage(models.Model):
@@ -17,8 +18,8 @@ class Homepage(models.Model):
     class Meta:
         """Homepage metadata."""
 
-        verbose_name = "Homepage"
-        verbose_name_plural = "Homepages"
+        verbose_name = _("Homepage")
+        verbose_name_plural = _("Homepages")
 
     def __str__(self):
         return self.title
@@ -36,8 +37,8 @@ class HomepageItem(models.Model):
     class Meta:
         """HomepageItem metadata."""
 
-        verbose_name = "Homepage Item"
-        verbose_name_plural = "Homepage Items"
+        verbose_name = _("Homepage Item")
+        verbose_name_plural = _("Homepage Items")
         ordering = ["id"]
         constraints = [
             models.UniqueConstraint(

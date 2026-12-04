@@ -39,6 +39,7 @@ from src.apps.collection.serializers import (
     ThemeSerializer,
 )
 from src.apps.video.models import Video
+from django.utils.translation import gettext_lazy as _
 
 
 @extend_schema_view(
@@ -476,7 +477,6 @@ class HomepageViewSet(viewsets.ModelViewSet):
 
     @extend_schema(
         summary="Add a video to a homepage",
-        description="Attaches a published video (by ID) to the homepage identified by slug.",
         responses={201: HomepageItemSerializer},
         request={
             "application/json": {
@@ -507,7 +507,6 @@ class HomepageViewSet(viewsets.ModelViewSet):
 
     @extend_schema(
         summary="Remove a video from a homepage",
-        description="Detaches a video (by ID) from the homepage identified by slug.",
         responses={204: None},
         request={
             "application/json": {
@@ -530,17 +529,17 @@ class HomepageViewSet(viewsets.ModelViewSet):
         video_id = request.data.get("video") or request.query_params.get("video")
         if not video_id:
             return Response(
-                {"video": "This field is required."},
+                {"video": _("This field is required.")},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        deleted_count, _ = HomepageItem.objects.filter(
+        deleted_count = HomepageItem.objects.filter(
             homepage=homepage,
             video_id=video_id,
         ).delete()
         if deleted_count == 0:
             return Response(
-                {"detail": "Video not found on this homepage."},
+                {"detail": _("Video not found on this homepage.")},
                 status=status.HTTP_404_NOT_FOUND,
             )
         return Response(status=status.HTTP_204_NO_CONTENT)

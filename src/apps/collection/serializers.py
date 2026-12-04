@@ -5,6 +5,7 @@ Esup-Pod - Serializers for the distinct collection models.
 from django.contrib.auth import get_user_model
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
+from django.utils.translation import gettext_lazy as _
 
 from src.apps.collection.models import (
     Channel,
@@ -248,7 +249,7 @@ class HomepageItemSerializer(serializers.ModelSerializer):
                 qs = qs.exclude(pk=self.instance.pk)
             if qs.exists():
                 raise serializers.ValidationError(
-                    {"video": "This video is already selected for this homepage."}
+                    {"video": _("This video is already selected for this homepage.")}
                 )
 
         return data
