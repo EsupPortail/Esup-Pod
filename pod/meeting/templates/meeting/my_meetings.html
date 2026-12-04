@@ -4,7 +4,7 @@
 {% load thumbnail %}
 
 {% block page_extra_head %}
-  <link href="{% static 'css/meeting.css' %}?ver={{ VERSION }}-meeting-navigation" rel="stylesheet">
+  <link href="{% static 'css/meeting.css' %}?ver={{ VERSION }}" rel="stylesheet">
 {% endblock page_extra_head %}
 
 {% block breadcrumbs %}{{ block.super }} <li class="breadcrumb-item active" aria-current="page">{{page_title}}</li>{% endblock %}
@@ -110,5 +110,5 @@
 {% endblock page_aside %}
 
 {% block more_script %}
-  <script src="{% static 'js/my_meetings.js' %}?ver={{ VERSION }}-meeting-navigation"></script>
+  <script src="{% static 'js/my_meetings.js' %}?ver={{VERSION}}"></script>
 {% endblock more_script %}
