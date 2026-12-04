@@ -9,6 +9,7 @@ The **Collection** application manages groups of videos through various containe
 | **Channels**               | Personal or institutional spaces for creators to group their content.           |
 | **Themes**                 | Hierarchical taxonomy (categories) for global or channel-specific organization. |
 | **Playlists**              | Ordered sequences of videos, optionally protected by password.                  |
+| **Homepage**               | Customizable showcase pages for curating and highlighting featured videos.|
 | **Favorites**              | Personal bookmarks allowing users to keep track of videos they like.            |
 | **Collaborators**          | Channels can have multiple managers with shared editing rights.                 |
 | **Ordering**               | Drag-and-drop support for playlists with automatic rank calculation.            |
@@ -23,6 +24,7 @@ The **Collection** application manages groups of videos through various containe
 | **Theme**    | Academic or topical category. Supports infinite nesting.            | Inherited / Global   |
 | **Playlist** | Curated list of videos (e.g., a specific course or lecture series). | Public / Password    |
 | **Favorite** | Personal list of "liked" videos.                                    | Private (Owner only) |
+| **Homepage** | Showcase page featuring a curated selection of videos.| Public / Private     |
 
 ## Core Logic
 
@@ -47,22 +49,32 @@ Playlists use a `through` model (`PlaylistItem`) to store videos with an associa
 | **Channel**      | Container for themes and videos, with ownership and collaborators. |
 | **Theme**        | Categorization model with hierarchy support.                       |
 | **Playlist**     | Ordered list of videos with optional password protection.          |
+| **Homepage**    | Join model for Themes, linking videos to categories.               |
 | **Favorite**     | Simple link between a User and a Video.                            |
 | **PlaylistItem** | Join model for Playlists, managing the `position` of each video.   |
 | **ThemeItem**    | Join model for Themes, linking videos to categories.               |
+| **HomepageItem** | Join model linking homepages and videos, with a highlight flag for featured items.      |
 
 ## API Endpoints
 
-| Method       | Endpoint                           | Description                                  |
-| :----------- | :--------------------------------- | :------------------------------------------- |
-| **GET**      | `/api/channels/`                   | List accessible channels.                    |
-| **POST**     | `/api/channels/`                   | Create a new channel.                        |
-| **GET**      | `/api/themes/`                     | List root themes (hierarchical navigation).  |
-| **POST**     | `/api/themes/`                     | Create a new theme (admin or channel owner). |
-| **GET**      | `/api/playlists/`                  | List public or owned playlists.              |
-| **POST**     | `/api/playlists/{slug}/add_video/` | Add a video to a playlist (atomic).          |
-| **POST**     | `/api/playlists/{slug}/reorder/`   | Bulk update video positions in a playlist.   |
-| **GET/POST** | `/api/favorites/`                  | Manage personal favorite videos.             |
+All endpoints below are relative to `/api/collections/`.
+
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| **GET** | `/channels/` | List accessible channels. |
+| **POST** | `/channels/` | Create a new channel. |
+| **GET** | `/themes/` | List root themes (hierarchical navigation). |
+| **POST** | `/themes/` | Create a new theme (admin or channel owner). |
+| **GET** | `/playlists/` | List public or owned playlists. |
+| **POST** | `/playlists/{slug}/add_video/` | Add a video to a playlist (atomic). |
+| **POST** | `/playlists/{slug}/reorder/` | Bulk update video positions in a playlist. |
+| **GET** | `/favorites/` | List personal favorite videos. |
+| **POST** | `/favorites/` | Add a video to personal favorites. |
+| **GET** | `/homepages/` | List homepages. |
+| **POST** | `/homepages/` | Create a new homepage. |
+| **GET** | `/homepages/{slug}/` | Retrieve videos for a specific homepage. |
+| **POST** | `/homepages/{slug}/add_video/` | Add a video to a specific homepage. |
+| **POST** | `/homepages/{slug}/remove_video/` | Remove a video from a specific homepage. |
 
 ## Further Reading
 

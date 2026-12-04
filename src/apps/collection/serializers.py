@@ -5,16 +5,20 @@ Esup-Pod - Serializers for the distinct collection models.
 from django.contrib.auth import get_user_model
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
+from django.utils.translation import gettext_lazy as _
 
 from src.apps.collection.models import (
     Channel,
     Favorite,
+    Homepage,
+    HomepageItem,
     Playlist,
     PlaylistItem,
     Theme,
     ThemeItem,
 )
 from src.apps.video.serializers import VideoSerializer
+from src.apps.video.models import Video
 
 User = get_user_model()
 
@@ -218,3 +222,54 @@ class FavoriteSerializer(serializers.ModelSerializer):
         model = Favorite
         fields = ["id", "user", "user_username", "video", "video_details", "added_at"]
         read_only_fields = ["user", "added_at"]
+
+
+class HomepageItemSerializer(serializers.ModelSerializer):
+    """Serializer for HomepageItem model."""
+
+    video = serializers.PrimaryKeyRelatedField(
+        queryset=Video.objects.filter(status=Video.Status.PUBLISHED)
+    )
+
+    class Meta:
+        """HomepageItemSerializer metadata."""
+
+        model = HomepageItem
+        fields = ["id", "homepage", "video", "is_highlighted"]
+        read_only_fields = ["id"]
+
+    def validate(self, data):
+        """Prevent adding the same video twice to the same homepage."""
+        homepage = data.get("homepage") or getattr(self.instance, "homepage", None)
+        video = data.get("video") or getattr(self.instance, "video", None)
+
+        if homepage and video:
+            qs = HomepageItem.objects.filter(homepage=homepage, video=video)
+            if self.instance:
+                qs = qs.exclude(pk=self.instance.pk)
+            if qs.exists():
+                raise serializers.ValidationError(
+                    {"video": _("This video is already selected for this homepage.")}
+                )
+
+        return data
+
+
+class HomepageSerializer(serializers.ModelSerializer):
+    """Serializer for Homepage model."""
+
+    items = serializers.SerializerMethodField()
+
+    class Meta:
+        """HomepageSerializer metadata."""
+
+        model = Homepage
+        fields = ["id", "title", "slug", "site", "items"]
+        read_only_fields = ["id"]
+
+    def get_items(self, obj):
+        """Return active items linked to published videos."""
+        active_items = obj.items.filter(
+            video__status=Video.Status.PUBLISHED,
+        ).select_related("video")
+        return HomepageItemSerializer(active_items, many=True).data
