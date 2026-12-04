@@ -263,7 +263,7 @@ class HomepageSerializer(serializers.ModelSerializer):
         """HomepageSerializer metadata."""
 
         model = Homepage
-        fields = ["id", "title", "slug", "items"]
+        fields = ["id", "title", "slug", "site", "items"]
         read_only_fields = ["id"]
 
     def get_items(self, obj):

@@ -4,6 +4,7 @@ Esup-Pod - Homepage model.
 
 from django.db import models
 from src.apps.video.models import Video
+from django.contrib.sites.models import Site
 
 
 class Homepage(models.Model):
@@ -11,6 +12,7 @@ class Homepage(models.Model):
 
     title = models.CharField(max_length=255)
     slug = models.SlugField(max_length=255, unique=True)
+    site = models.ForeignKey(Site, on_delete=models.CASCADE, related_name="homepages")
 
     class Meta:
         """Homepage metadata."""
