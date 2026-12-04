@@ -97,10 +97,98 @@ div.alert .proposition::before {
   grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
 }
 
-.meeting-nowrap {
-  white-space: nowrap !important;
-}
-
 .meeting-header-card {
   min-height: 4rem;
+}
+
+#meetings_list h3 {
+  scroll-margin-block-start: 8rem;
+}
+
+#meetingModal .modal-header {
+  border-top: 0.25rem solid var(--pod-primary);
+}
+
+/* Inherit Pod's theme colors, including in dark mode. */
+.meeting-detail-icon {
+  display: inline-grid;
+  flex: 0 0 auto;
+  width: 2rem;
+  height: 2rem;
+  place-items: center;
+  border-radius: var(--bs-border-radius);
+  background-color: rgb(var(--pod-link-color-rgb) / 12%);
+  color: var(--pod-link-color);
+}
+
+.meeting-detail-status,
+.meeting-detail-role {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  max-width: 100%;
+  padding: 0.25rem 0.625rem;
+  border-radius: var(--bs-border-radius-pill);
+  background-color: var(--pod-background-neutre2-bloc);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.meeting-detail-status-positive {
+  background-color: rgb(var(--pod-link-color-rgb) / 12%);
+}
+
+.meeting-detail-status-positive .bi,
+.meeting-detail-statistic .bi {
+  color: var(--pod-link-color);
+}
+
+.meeting-detail-statistics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: 0.75rem;
+}
+
+.meeting-detail-statistic {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: 0.25rem;
+  padding: 0.875rem 1rem;
+  border-radius: var(--bs-border-radius-lg);
+  background-color: var(--pod-background-neutre2-bloc);
+  overflow-wrap: anywhere;
+}
+
+.meeting-detail-attendee-list,
+.meeting-detail-empty {
+  border: 1px solid var(--pod-navbar-breadcrumb-border);
+  border-radius: var(--bs-border-radius-lg);
+}
+
+.meeting-detail-attendee {
+  padding: 0.625rem 0.75rem;
+}
+
+.meeting-detail-attendee + .meeting-detail-attendee {
+  border-top: 1px solid var(--pod-navbar-breadcrumb-border);
+}
+
+.meeting-detail-fields {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.meeting-details-actions {
+  gap: 0.5rem;
+}
+
+.meeting-details-actions > form {
+  margin: 0;
+  max-width: 100%;
+}
+
+.meeting-details-actions .btn {
+  white-space: normal;
 }

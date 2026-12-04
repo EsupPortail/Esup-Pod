@@ -4,7 +4,7 @@
 {% load thumbnail %}
 
 {% block page_extra_head %}
-  <link href="{% static 'css/meeting.css' %}?ver={{ VERSION }}" rel="stylesheet">
+  <link href="{% static 'css/meeting.css' %}?ver={{ VERSION }}-meeting-navigation" rel="stylesheet">
 {% endblock page_extra_head %}
 
 {% block breadcrumbs %}{{ block.super }} <li class="breadcrumb-item active" aria-current="page">{{page_title}}</li>{% endblock %}
@@ -31,32 +31,72 @@
     </p>
   {% endif %}
 
-<div class="d-grid gap-2 d-md-flex justify-content-md mb-2">
+{% trans 'Current event' as running_title %}
+{% trans 'Coming events' as upcoming_title %}
+{% trans 'Personal meeting room' as personal_title %}
+{% trans 'Past events' as past_title %}
+<div class="d-flex flex-wrap gap-2 mb-3">
   <a class="initials btn btn-primary pod-btn-primary btn-sm" href="{% url 'meeting:add' %}" data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-original-title="{% trans 'Add a meeting' %}">
     <i class="bi bi-plus pod-add" aria-hidden="true"></i><span>{% trans "Add a meeting" %}</span>
   </a>
+  <nav class="d-flex flex-wrap gap-2" aria-label="{% trans 'My meetings' %}">
+    <a class="btn btn-outline-secondary btn-sm" href="#meeting-group-running" data-meeting-group-link="running"{% if not meeting_groups.running %} hidden{% endif %}>{{ running_title }}</a>
+    <a class="btn btn-outline-secondary btn-sm" href="#meeting-group-upcoming" data-meeting-group-link="upcoming"{% if not meeting_groups.upcoming %} hidden{% endif %}>{{ upcoming_title }}</a>
+    <a class="btn btn-outline-secondary btn-sm" href="#meeting-group-personal" data-meeting-group-link="personal"{% if not meeting_groups.personal %} hidden{% endif %}>{{ personal_title }}</a>
+    {% if show_past %}
+      <a class="btn btn-outline-secondary btn-sm" href="#meeting-group-past" data-meeting-group-link="past"{% if not meeting_groups.past %} hidden{% endif %}>{{ past_title }}</a>
+    {% endif %}
+  </nav>
 </div>
 
-<div class="infinite-container pod-infinite-container" id="meetings_list">
-  {% for meeting in meetings %}
-    <div class="infinite-item">
-      {% include "meeting/meeting_card.html" %}
-    </div>
+<div id="meetings_list">
+  {% for group, rooms in meeting_groups.items %}
+    <section class="mb-4" data-meeting-group="{{ group }}" aria-labelledby="meeting-group-{{ group }}"
+      {% if group == 'past' and not show_past %}data-meeting-group-disabled{% endif %}{% if not rooms %} hidden{% endif %}>
+      <h3 class="h5" id="meeting-group-{{ group }}">
+        {% if group == 'running' %}{{ running_title }}
+        {% elif group == 'upcoming' %}{{ upcoming_title }}
+        {% elif group == 'personal' %}{{ personal_title }}
+        {% else %}{{ past_title }}{% endif %}
+      </h3>
+      <div class="pod-infinite-container">
+        {% for meeting in rooms %}
+          <div class="infinite-item" data-meeting-start="{{ meeting.list_start|date:'U' }}">
+            {% include "meeting/meeting_card.html" %}
+          </div>
+        {% endfor %}
+      </div>
+    </section>
   {% endfor %}
 </div>
 
-<!-- Modal -->
 <div class="modal fade" id="meetingModal" tabindex="-1" aria-labelledby="meetingModalTitle" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
     <div class="modal-content">
-      <div class="modal-header">
-        <h2 class="modal-title h5" id="meetingModalTitle">Modal title</h2>
+      <div class="modal-header gap-3">
+        <span class="meeting-detail-icon" aria-hidden="true"><i class="bi bi-camera-video"></i></span>
+        <h2 class="modal-title h5 text-break" id="meetingModalTitle"></h2>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans 'Close' %}"></button>
       </div>
-      <div class="modal-body"> </div>
+      <div class="modal-body">
+        <div class="py-4 text-center" data-meeting-details-loading role="status" hidden>
+          <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>{% trans "Loading…" %}
+        </div>
+        <div class="alert alert-warning mb-0" data-meeting-details-error role="alert" hidden>
+          <i class="bi bi-exclamation-circle me-2" aria-hidden="true"></i><span></span>
+        </div>
+        <div data-meeting-details-content></div>
+      </div>
+      <div class="modal-footer meeting-details-actions" data-meeting-details-actions hidden></div>
     </div>
   </div>
 </div>
+<template id="meetingActionForm">
+  <form method="post">
+    {% csrf_token %}
+    <button type="submit"></button>
+  </form>
+</template>
 {% endif %}
 
 {% endblock page_content %}
@@ -70,5 +110,5 @@
 {% endblock page_aside %}
 
 {% block more_script %}
-  <script src="{% static 'js/my_meetings.js' %}?ver={{VERSION}}"></script>
+  <script src="{% static 'js/my_meetings.js' %}?ver={{ VERSION }}-meeting-navigation"></script>
 {% endblock more_script %}

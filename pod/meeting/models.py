@@ -9,6 +9,7 @@ import xml.etree.ElementTree as et
 from datetime import datetime as dt
 from datetime import timedelta
 from urllib.parse import urlencode
+from uuid import uuid4
 
 import requests
 from dateutil.relativedelta import relativedelta
@@ -24,7 +25,7 @@ from django.core.validators import (
     MinValueValidator,
     RegexValidator,
 )
-from django.db import models
+from django.db import models, router, transaction
 from django.db.models import F, Q
 from django.db.models.signals import pre_save
 from django.dispatch import receiver
@@ -36,7 +37,6 @@ from django.utils.translation import gettext_lazy as _
 
 from pod.authentication.models import AccessGroup
 from pod.live.models import Broadcaster, Event
-from pod.main.models import get_nextautoincrement
 
 from .utils import (
     api_call,
@@ -56,6 +56,7 @@ SECRET_KEY = getattr(settings, "SECRET_KEY", "")
 BBB_API_URL = getattr(settings, "BBB_API_URL", "")
 BBB_SECRET_KEY = getattr(settings, "BBB_SECRET_KEY", "")
 BBB_LOGOUT_URL = getattr(settings, "BBB_LOGOUT_URL", "")
+BBB_STATUS_TIMEOUT = 5
 MEETING_PRE_UPLOAD_SLIDES = getattr(settings, "MEETING_PRE_UPLOAD_SLIDES", "")
 STATIC_ROOT = getattr(settings, "STATIC_ROOT", "")
 TEST_SETTINGS = getattr(settings, "TEST_SETTINGS", False)
@@ -134,6 +135,11 @@ def two_hours_hence():
 
 def get_random():
     return 70000 + random.randint(0, 9999)
+
+
+def _meeting_slug(meeting_pk: int, name: str) -> str:
+    """Build the BBB meeting ID from a zero-padded primary key and slugified name."""
+    return f"{meeting_pk:04d}-{slugify(name)}"
 
 
 class Meeting(models.Model):
@@ -512,24 +518,26 @@ class Meeting(models.Model):
             self.recurring_until = next_occurrence
         # Infinite recurrence... do nothing
 
-    def save(self, *args, **kwargs) -> None:
-        """Store a meeting object in db."""
+    def save(
+        self, force_insert=False, force_update=False, using=None, update_fields=None
+    ) -> None:
+        """Assign a stable meeting ID once the database has allocated the primary key."""
         self.check_recurrence()
-        newid = -1
-        if not self.id:
-            try:
-                newid = get_nextautoincrement(Meeting)
-            except Exception:
-                try:
-                    newid = Meeting.objects.latest("id").id
-                    newid += 1
-                except Exception:
-                    newid = 1
-        else:
-            newid = self.id
-        newid = "%04d" % newid
-        self.meeting_id = "%s-%s" % (newid, slugify(self.name))
-        super(Meeting, self).save(*args, **kwargs)
+        if self.pk is not None:
+            if not self.meeting_id:
+                self.meeting_id = _meeting_slug(self.pk, self.name)
+            super().save(force_insert, force_update, using, update_fields)
+            return
+
+        using = using or router.db_for_write(type(self), instance=self)
+        with transaction.atomic(using=using):
+            # Use a unique value until the database assigns the primary key.
+            self.meeting_id = uuid4().hex
+            super().save(force_insert, force_update, using, update_fields)
+            self.meeting_id = _meeting_slug(self.pk, self.name)
+            Meeting.objects.using(using).filter(pk=self.pk).update(
+                meeting_id=self.meeting_id
+            )
 
     def get_hashkey(self) -> str:
         return hashlib.sha256(
@@ -539,11 +547,32 @@ class Meeting(models.Model):
     # ##############################    Meeting occurences
     def next_occurrence_from_today(self):
         """Return the date of the next occurrence for the meeting from today."""
-        if self.start_at == timezone.now().date():
-            start_datetime = self.start_at + self.expected_duration
-            if start_datetime > timezone.now():
-                return self.start_at
-        return self.next_occurrence(timezone.now().date())
+        start = self.current_or_next_start(timezone.now())
+        return start.date() if start else self.recurring_until or self.start
+
+    def current_or_next_start(self, now: dt) -> dt | None:
+        """Find the first occurrence that has yet to finish, using local meeting time."""
+        start = timezone.localtime(self.start_at)
+        if not self.recurrence or start + self.expected_duration > now:
+            return start if start + self.expected_duration > now else None
+
+        if self.recurring_until:
+            last_start = dt.combine(self.recurring_until, start.timetz())
+            if last_start + self.expected_duration <= now:
+                return None
+
+        date = start.date()
+        if self.recurrence == Meeting.DAILY:
+            earliest = timezone.localtime(now - self.expected_duration).date()
+            intervals = max(0, (earliest - date).days) // self.frequency
+            date += timedelta(days=intervals * self.frequency)
+
+        while not self.recurring_until or date <= self.recurring_until:
+            occurrence = dt.combine(date, start.timetz())
+            if occurrence + self.expected_duration > now:
+                return occurrence
+            date = self.next_occurrence(date)
+        return None
 
     def next_occurrence(self, current_date):
         """
@@ -727,8 +756,7 @@ class Meeting(models.Model):
             msg["message"] = meeting_json.get("message", "")
             raise ValueError(msg)
         else:
-            self.update_data_from_bbb(meeting_json)
-            return True
+            return self.update_data_from_bbb(meeting_json)
 
     def get_create_response(self, url):
         """Call BBB server in POST or GET."""
@@ -820,26 +848,49 @@ class Meeting(models.Model):
         url = slash_join(BBB_API_URL, action, "?%s" % hashed)
         return url
 
-    def update_data_from_bbb(self, meeting_json):
-        for key in meeting_json:
-            if (
-                key in meeting_to_bbb.keys()
-                and getattr(self, meeting_to_bbb[key], "") != meeting_json[key]
-            ):
-                setattr(self, meeting_to_bbb[key], meeting_json[key])
+    def update_data_from_bbb(self, meeting_json: dict) -> bool:
+        """Apply the BBB room details and mark the meeting as running.
+
+        Args:
+            meeting_json: Fields parsed from the successful BBB creation response.
+
+        Returns:
+            True if the meeting was updated, False if it was deleted or its BBB ID
+            changed during the API call.
+        """
+        changes = {"is_running": True}
+        for key, value in meeting_json.items():
+            field = meeting_to_bbb.get(key)
+            if field and field != "meeting_id" and getattr(self, field) != value:
+                changes[field] = value
         if meeting_json.get("internalMeetingID"):
-            self.internal_meeting_id = meeting_json["internalMeetingID"]
+            changes["internal_meeting_id"] = meeting_json["internalMeetingID"]
         if meeting_json.get("createTime"):
-            self.bbb_create_time = meeting_json["createTime"]
-        self.is_running = True
-        self.save()
+            changes["bbb_create_time"] = meeting_json["createTime"]
+        return self._update_bbb_state(**changes)
+
+    def _update_bbb_state(self, **changes) -> bool:
+        """Update the meeting identified by its primary key and current BBB ID.
+
+        Apply the same changes to this instance once the database update succeeds.
+
+        Args:
+            **changes: Meeting fields and values to persist.
+
+        Returns:
+            True if a row was updated, False if the meeting was deleted or its BBB ID
+            changed during the API call.
+        """
+        changes["updated_at"] = timezone.now()
+        meetings = Meeting.objects.db_manager(hints={"instance": self})
+        if not meetings.filter(pk=self.pk, meeting_id=self.meeting_id).update(**changes):
+            return False
+        for field, value in changes.items():
+            setattr(self, field, value)
+        return True
 
     def get_is_meeting_running(self, *, recover: bool = True) -> bool:
-        """Return whether BBB reports that the meeting is running.
-
-        Status polling passes recover=False to avoid attempting to end a meeting
-        when BBB returns a failed status response.
-        """
+        """Check BBB status, with optional recovery for failed responses."""
         if TEST_SETTINGS:
             return self.is_running
         action = "isMeetingRunning"
@@ -848,7 +899,7 @@ class Meeting(models.Model):
         query = urlencode(parameters)
         hashed = api_call(query, action)
         url = slash_join(BBB_API_URL, action, "?%s" % hashed)
-        response = requests.get(url)
+        response = requests.get(url, timeout=BBB_STATUS_TIMEOUT)
         if response.status_code != 200:
             msg = {}
             msg["error"] = _("Unable to call BBB server.")
@@ -872,10 +923,8 @@ class Meeting(models.Model):
             msg["message"] = meeting_json.get("message", "")
             raise ValueError(msg)
         else:
-            status = True if meeting_json.get("running", False) == "true" else False
-            self.is_running = status
-            self.save()
-            return status
+            status = meeting_json.get("running") == "true"
+            return self._update_bbb_state(is_running=status) and status
 
     def get_meeting_info(self):
         action = "getMeetingInfo"

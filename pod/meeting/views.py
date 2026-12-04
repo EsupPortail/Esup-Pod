@@ -6,6 +6,7 @@ import os
 import time
 import traceback
 from datetime import datetime
+from xml.etree.ElementTree import ParseError
 
 import bleach
 import jwt
@@ -16,9 +17,10 @@ from django.contrib.auth.decorators import login_required, user_passes_test
 from django.contrib.auth.models import User
 from django.contrib.auth.views import redirect_to_login
 from django.contrib.sites.shortcuts import get_current_site
-from django.core.exceptions import PermissionDenied, SuspiciousOperation
+from django.core.exceptions import PermissionDenied, SuspiciousOperation, ValidationError
 from django.core.handlers.wsgi import WSGIRequest
 from django.core.mail import EmailMultiAlternatives
+from django.db import transaction
 from django.http import (
     Http404,
     HttpResponse,
@@ -33,6 +35,7 @@ from django.utils import timezone
 from django.utils.html import mark_safe
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.csrf import csrf_exempt, csrf_protect, ensure_csrf_cookie
+from django.views.decorators.http import require_POST
 
 from pod.import_video.utils import (
     StatelessRecording,
@@ -51,7 +54,11 @@ from pod.meeting.webinar import (
     stop_webinar,
     toggle_chat_webinar,
 )
-from pod.meeting.webinar_utils import manage_webinar, search_for_available_livegateway
+from pod.meeting.webinar_utils import (
+    manage_webinar,
+    remove_webinar_livestreams,
+    search_for_available_livegateway,
+)
 
 from .forms import (
     MeetingDeleteForm,
@@ -149,29 +156,21 @@ def my_meetings(request: WSGIRequest) -> HttpResponse:
         return render(request, "meeting/my_meetings.html", {"access_not_allowed": True})
     # Manage personal meeting room
     manage_personal_meeting_room(request)
-    if request.GET and request.GET.get("all") == "true":
-        meetings = request.user.owner_meeting.all().filter(
-            site=site
-        ) | request.user.owners_meetings.all().filter(site=site)
-        meetings = meetings.distinct()
-        meetings = meetings.order_by("-is_personal", "-start_at")
-    else:
-        # remove past meeting
-        meetings = [
-            meeting
-            for meeting in (
-                request.user.owner_meeting.all().filter(site=site)
-                | request.user.owners_meetings.all()
-                .filter(site=site)
-                .order_by("-is_personal", "-start_at")
-            )
-            if meeting.is_active
-        ]
+    show_past = request.GET.get("all") == "true"
+    meetings = (
+        request.user.owner_meeting.filter(site=site)
+        | request.user.owners_meetings.filter(site=site)
+    ).distinct()
+    meeting_groups = group_meetings(meetings, show_past)
     return render(
         request,
         "meeting/my_meetings.html",
         {
-            "meetings": meetings,
+            "meetings": [
+                meeting for group in meeting_groups.values() for meeting in group
+            ],
+            "meeting_groups": meeting_groups,
+            "show_past": show_past,
             "page_title": _("My meetings"),
             "DEFAULT_MEETING_THUMBNAIL": static(DEFAULT_MEETING_THUMBNAIL),
             "use_meeting_webinar": USE_MEETING_WEBINAR,
@@ -180,15 +179,41 @@ def my_meetings(request: WSGIRequest) -> HttpResponse:
     )
 
 
-def manage_personal_meeting_room(request: WSGIRequest):
-    """Create, if necessary, the personal meeting room for this user."""
-    site = get_current_site(request)
-    personal_meeting_room = Meeting.objects.filter(
-        owner=request.user, site=site, is_personal=True
-    ).first()
+def group_meetings(meetings, show_past: bool) -> dict:
+    """Group the rooms by running state and sort them by their scheduled occurrence."""
+    groups = {"running": [], "upcoming": [], "personal": [], "past": []}
+    now = timezone.now()
+    for meeting in meetings:
+        scheduled_start = meeting.current_or_next_start(now)
+        meeting.list_start = scheduled_start or meeting.start_at
+        meeting.list_scheduled = scheduled_start is not None
+        if meeting.is_personal:
+            groups["personal"].append(meeting)
+        elif meeting.is_running:
+            groups["running"].append(meeting)
+        elif meeting.list_scheduled:
+            groups["upcoming"].append(meeting)
+        elif show_past:
+            groups["past"].append(meeting)
 
-    if not personal_meeting_room:
-        # Create 1st time the personal meeting room
+    for group, rooms in groups.items():
+        rooms.sort(key=lambda meeting: meeting.list_start, reverse=group == "past")
+    return groups
+
+
+def manage_personal_meeting_room(request: WSGIRequest):
+    """Create the personal room once, even when the owner opens multiple tabs."""
+    site = get_current_site(request)
+    personal_rooms = Meeting.objects.filter(
+        owner=request.user, site=site, is_personal=True
+    )
+    if personal_rooms.exists():
+        return
+
+    with transaction.atomic():
+        User.objects.select_for_update().get(pk=request.user.pk)
+        if personal_rooms.exists():
+            return
         Meeting.objects.create(
             name=_("Personal meeting room"),
             owner=request.user,
@@ -267,8 +292,12 @@ def add_or_edit(request: WSGIRequest, meeting_id=None) -> HttpResponse:
             is_personal=is_personal,
         )
         if form.is_valid():
-            meeting = save_meeting_form(request, form)
-            return redirect(reverse("meeting:my_meetings"))
+            try:
+                save_meeting_form(request, form)
+            except ValidationError as error:
+                form.add_error(None, error)
+            else:
+                return redirect(reverse("meeting:my_meetings"))
         else:
             display_message_with_icon(
                 request,
@@ -294,6 +323,7 @@ def add_or_edit(request: WSGIRequest, meeting_id=None) -> HttpResponse:
     )
 
 
+@transaction.atomic
 def save_meeting_form(request: WSGIRequest, form: MeetingForm) -> Meeting:
     """Save a meeting form."""
     meeting = form.save(commit=False)
@@ -308,8 +338,19 @@ def save_meeting_form(request: WSGIRequest, form: MeetingForm) -> Meeting:
     elif getattr(meeting, "owner", None) is None:
         meeting.owner = request.user
 
-    # Meeting created or updated?
-    created = False if meeting.id else True
+    created = meeting.pk is None
+    needs_gateway = (
+        USE_MEETING_WEBINAR and meeting.is_webinar and can_manage_webinar(request.user)
+    )
+    live_gateway = (
+        search_for_available_livegateway(request, meeting) if needs_gateway else None
+    )
+    webinar_unavailable = needs_gateway and live_gateway is None
+    if webinar_unavailable:
+        meeting.is_webinar = False
+
+    if USE_MEETING_WEBINAR and not created and not meeting.is_webinar:
+        remove_webinar_livestreams(meeting)
 
     # Specific case for a webinar
     if meeting.is_webinar:
@@ -318,30 +359,19 @@ def save_meeting_form(request: WSGIRequest, form: MeetingForm) -> Meeting:
     meeting.save()
     form.save_m2m()
 
-    # Manage webinar
-    if USE_MEETING_WEBINAR and can_manage_webinar(request.user) and meeting.is_webinar:
-        # Check if at least one live gateway is available during this meeting
-        # Search an available live gateway (None possible)
-        live_gateway = search_for_available_livegateway(request, meeting)
-        if live_gateway:
-            # Manage webinar for event and livestream
-            manage_webinar(meeting, created, live_gateway)
-            display_message_with_icon(
-                request, messages.SUCCESS, _("The changes have been saved.")
-            )
-        else:
-            # Disable webinar mode if no live gateway available
-            meeting.is_webinar = False
-            meeting.save()
-            display_message_with_icon(
-                request,
-                messages.ERROR,
-                _(
-                    "It is not possible to hold a webinar during this period. "
-                    "Webinar mode has been disabled for this meeting. "
-                    "Please try to change the period or contact the administrator."
-                ),
-            )
+    if live_gateway:
+        manage_webinar(meeting, created, live_gateway)
+
+    if webinar_unavailable:
+        display_message_with_icon(
+            request,
+            messages.ERROR,
+            _(
+                "It is not possible to hold a webinar during this period. "
+                "Webinar mode has been disabled for this meeting. "
+                "Please try to change the period or contact the administrator."
+            ),
+        )
     else:
         display_message_with_icon(
             request, messages.SUCCESS, _("The changes have been saved.")
@@ -405,11 +435,14 @@ def join(
     request: WSGIRequest, meeting_id: str, direct_access=None, room=None
 ) -> HttpResponse:
     """Join a meeting."""
-    try:
-        id = int(meeting_id[: meeting_id.find("-")])
-    except ValueError:
-        raise SuspiciousOperation("Invalid meeting id")
-    meeting = get_object_or_404(Meeting, id=id, site=get_current_site(request))
+    meetings = Meeting.objects.filter(site=get_current_site(request))
+    meeting = meetings.filter(meeting_id=meeting_id).first()
+    if meeting is None:
+        # Older invitations can contain a previous slug for the same meeting.
+        prefix, separator, _slug = meeting_id.partition("-")
+        if not separator or not prefix.isdecimal():
+            raise SuspiciousOperation("Invalid meeting id")
+        meeting = get_object_or_404(meetings, pk=int(prefix))
 
     if request.user.is_authenticated and (
         request.user == meeting.owner or request.user in meeting.additional_owners.all()
@@ -478,42 +511,33 @@ def render_show_page(
 def join_as_moderator(request: WSGIRequest, meeting: Meeting) -> HttpResponse:
     """Join as a moderator."""
     try:
-        created = True
         if meeting.get_is_meeting_running() is not True:
-            created = meeting.create(request)
+            if not meeting.create(request):
+                raise Http404
             MeetingSessionLog.objects.create(meeting=meeting, creator=request.user)
 
-        if created:
-            # get user name and redirect to BBB with moderator rights
-            fullname = (
-                request.user.get_full_name()
-                if (request.user.get_full_name() != "")
-                else request.user.get_username()
-            )
-            join_url = meeting.get_join_url(
-                fullname,
-                "MODERATOR",
-                request.user.get_username(),
-                disable_recording=meeting_recording_disabled(request.user),
-            )
-            # session log
-            sess = meeting.get_current_session()
-            mods = sess.get_moderators()
-            mods.append([datetime.now(), fullname])
-            sess.set_moderators(mods)
-            sess.save()
-            # Start the webinar if webinar mode and owner
-            if meeting.is_webinar and meeting.owner == request.user:
-                start_webinar(request, meeting.id)
-            return redirect(join_url)
-        else:
-            msg = "Unable to create meeting ! "
-            display_message_with_icon(request, messages.ERROR, msg)
-            return render(
-                request,
-                "meeting/join.html",
-                {"meeting": meeting, "form": None},
-            )
+        # get user name and redirect to BBB with moderator rights
+        fullname = (
+            request.user.get_full_name()
+            if (request.user.get_full_name() != "")
+            else request.user.get_username()
+        )
+        join_url = meeting.get_join_url(
+            fullname,
+            "MODERATOR",
+            request.user.get_username(),
+            disable_recording=meeting_recording_disabled(request.user),
+        )
+        # session log
+        sess = meeting.get_current_session()
+        mods = sess.get_moderators()
+        mods.append([datetime.now(), fullname])
+        sess.set_moderators(mods)
+        sess.save()
+        # Start the webinar if webinar mode and owner
+        if meeting.is_webinar and meeting.owner == request.user:
+            start_webinar(request, meeting.id)
+        return redirect(join_url)
     except ValueError as ve:
         args = ve.args[0]
         msg = ""
@@ -637,46 +661,37 @@ def get_meeting_access(request: WSGIRequest, meeting: Meeting) -> bool:
 
 @csrf_protect
 @ensure_csrf_cookie
-# @login_required(redirect_field_name="referrer")
 def status(request: WSGIRequest, meeting_id: str) -> JsonResponse:
     """Status of a meeting, in JSON format."""
     meeting = get_object_or_404(
         Meeting, meeting_id=meeting_id, site=get_current_site(request)
     )
-    """
-    if request.user != meeting.owner and not (
-        request.user.is_superuser
-        or request.user.has_perm("meeting.delete_meeting")
-    ):
-        messages.add_message(
-            request, messages.ERROR, _("You cannot delete this meeting.")
-        )
-        raise PermissionDenied
-    """
-    return JsonResponse(
-        {"status": meeting.get_is_meeting_running(recover=False)}, safe=False
-    )
+    try:
+        running = meeting.get_is_meeting_running(recover=False)
+    except (requests.RequestException, ParseError, ValueError):
+        return JsonResponse({"status": None}, status=503)
+    return JsonResponse({"status": running})
 
 
 @csrf_protect
 @ensure_csrf_cookie
 @login_required(redirect_field_name="referrer")
+@require_POST
 def end(request: WSGIRequest, meeting_id: str) -> HttpResponse:
-    """End meeting, in JSON format.."""
+    """End a meeting and return the result of the single BBB request."""
     meeting = get_object_or_404(
         Meeting, meeting_id=meeting_id, site=get_current_site(request)
     )
 
-    if request.user != meeting.owner and not (
-        request.user.is_superuser or request.user.has_perm("meeting.end_meeting")
-    ):
+    if not can_end_meeting(request, meeting):
         display_message_with_icon(
             request, messages.ERROR, _("You cannot end this meeting.")
         )
         raise PermissionDenied
     msg = ""
+    ended = False
     try:
-        meeting.end()
+        ended = meeting.end()
         # Stop also webinar, if necessary
         stop_webinar_mode(request, meeting)
     except ValueError as ve:
@@ -685,7 +700,7 @@ def end(request: WSGIRequest, meeting_id: str) -> HttpResponse:
             msg += "<b>%s:</b> %s<br>" % (key, args[key])
         msg = mark_safe(msg)
     if is_ajax(request):
-        return JsonResponse({"end": meeting.end(), "msg": msg}, safe=False)
+        return JsonResponse({"end": ended, "msg": msg})
     else:
         if msg != "":
             display_message_with_icon(request, messages.ERROR, msg)
@@ -699,8 +714,8 @@ def end(request: WSGIRequest, meeting_id: str) -> HttpResponse:
 @csrf_protect
 @ensure_csrf_cookie
 @login_required(redirect_field_name="referrer")
-def get_meeting_info(request: WSGIRequest, meeting_id: str) -> JsonResponse:
-    """Get meeting info, in JSON format."""
+def get_meeting_info(request: WSGIRequest, meeting_id: str) -> HttpResponse:
+    """Return meeting information as JSON or as the details dialog body."""
     meeting = get_object_or_404(
         Meeting, meeting_id=meeting_id, site=get_current_site(request)
     )
@@ -714,15 +729,25 @@ def get_meeting_info(request: WSGIRequest, meeting_id: str) -> JsonResponse:
         raise PermissionDenied
     msg = ""
     info = {}
+    render_details = request.GET.get("format") == "html"
     try:
         meeting_info = meeting.get_meeting_info()
-        info = get_meeting_info_json(meeting_info)
     except ValueError as ve:
+        if render_details:
+            return HttpResponse(status=502)
         args = ve.args[0]
         msg = ""
         for key in args:
             msg += "<b>%s:</b> %s<br>" % (key, args[key])
         msg = mark_safe(msg)
+    else:
+        if render_details:
+            return render(
+                request,
+                "meeting/meeting_details.html",
+                get_meeting_details_context(meeting_info, meeting.name),
+            )
+        info = get_meeting_info_json(meeting_info)
     if is_ajax(request):
         return JsonResponse({"info": info, "msg": msg}, safe=False)
     else:
@@ -948,7 +973,73 @@ def delete_internal_recording(request: WSGIRequest, meeting_id: str, recording_i
     return redirect(reverse("meeting:internal_recordings", args=(meeting.meeting_id,)))
 
 
-def get_meeting_info_json(info: list) -> dict:
+def get_meeting_details_context(info: dict, meeting_name: str) -> dict:
+    """Group the configured BBB fields for the meeting details dialog.
+
+    Keep the configured labels and include additional fields below the attendees.
+    """
+    fields = info.copy()
+    if fields.get("meetingName") == meeting_name:
+        fields.pop("meetingName")
+
+    statistics = [
+        {"label": BBB_MEETING_INFO[key], "value": fields.pop(key), "icon": icon}
+        for key, icon in (
+            ("participantCount", "bi-people"),
+            ("listenerCount", "bi-headphones"),
+            ("moderatorCount", "bi-person-check"),
+        )
+        if BBB_MEETING_INFO.get(key) and fields.get(key) not in (None, "")
+    ]
+    statuses = get_meeting_info_json(
+        {key: fields.pop(key) for key in ("hasUserJoined", "recording") if key in fields}
+    )
+    attendees_label = None
+    attendees = []
+    if "attendees" in fields and BBB_MEETING_INFO.get("attendee"):
+        attendees_label = BBB_MEETING_INFO.get("attendees")
+        if attendees_label:
+            attendee_data = fields.pop("attendees")
+            attendees = get_meeting_attendees(attendee_data)
+            if attendee_data and not attendees:
+                attendees_label = None
+
+    return {
+        "statistics": statistics,
+        "statuses": statuses,
+        "attendees_label": attendees_label,
+        "attendees": attendees,
+        "name_label": BBB_MEETING_INFO.get("fullName"),
+        "role_label": BBB_MEETING_INFO.get("role"),
+        "fields": get_meeting_info_json(fields),
+    }
+
+
+def get_meeting_attendees(attendees: str | dict) -> list:
+    """Extract participant rows from BBB's attendee and numbered attendee entries."""
+    if not isinstance(attendees, dict):
+        return []
+
+    rows = []
+    for key, attendee in attendees.items():
+        if key.split("__", 1)[0] != "attendee" or not isinstance(attendee, dict):
+            continue
+
+        name = attendee.get("fullName") if BBB_MEETING_INFO.get("fullName") else None
+        role = attendee.get("role") if BBB_MEETING_INFO.get("role") else None
+        fields = get_meeting_info_json(
+            {
+                key: value
+                for key, value in attendee.items()
+                if key not in ("fullName", "role")
+            }
+        )
+        if name or role or fields:
+            rows.append({"name": name, "role": role, "fields": fields})
+    return rows
+
+
+def get_meeting_info_json(info: dict) -> dict:
     """Get meeting info in JSON format."""
     response = {}
     for key in info:
@@ -966,11 +1057,11 @@ def get_meeting_info_json(info: list) -> dict:
 
 def end_callback(request: WSGIRequest, meeting_id: str) -> HttpResponse:
     """End the BBB callback."""
-    meeting = get_object_or_404(
-        Meeting, meeting_id=meeting_id, site=get_current_site(request)
+    meetings = Meeting.objects.filter(
+        meeting_id=meeting_id, site=get_current_site(request)
     )
-    meeting.is_running = False
-    meeting.save()
+    if not meetings.update(is_running=False, updated_at=timezone.now()):
+        raise Http404
     return HttpResponse()
 
 
@@ -1582,15 +1673,14 @@ def live_publish_chat_if_authenticated(user: User) -> bool:
 @csrf_protect
 @ensure_csrf_cookie
 @login_required(redirect_field_name="referrer")
+@require_POST
 def end_live(request: WSGIRequest, meeting_id: str) -> HttpResponse:
     """End live for a webinar."""
     meeting = get_object_or_404(
         Meeting, meeting_id=meeting_id, site=get_current_site(request)
     )
 
-    if request.user != meeting.owner and not (
-        request.user.is_superuser or request.user.has_perm("meeting.end_meeting")
-    ):
+    if not can_end_meeting(request, meeting):
         display_message_with_icon(
             request, messages.ERROR, _("You can’t end this webinar live.")
         )
@@ -1603,15 +1693,14 @@ def end_live(request: WSGIRequest, meeting_id: str) -> HttpResponse:
 @csrf_protect
 @ensure_csrf_cookie
 @login_required(redirect_field_name="referrer")
+@require_POST
 def toggle_chat(request: WSGIRequest, meeting_id: str) -> HttpResponse:
     """Toggle (hide/display) chat for a webinar."""
     meeting = get_object_or_404(
         Meeting, meeting_id=meeting_id, site=get_current_site(request)
     )
 
-    if request.user != meeting.owner and not (
-        request.user.is_superuser or request.user.has_perm("meeting.end_meeting")
-    ):
+    if not can_end_meeting(request, meeting):
         display_message_with_icon(
             request, messages.ERROR, _("You can’t toggle chat for this webinar live.")
         )
@@ -1634,15 +1723,14 @@ def toggle_chat(request: WSGIRequest, meeting_id: str) -> HttpResponse:
 @csrf_protect
 @ensure_csrf_cookie
 @login_required(redirect_field_name="referrer")
+@require_POST
 def restart_live(request: WSGIRequest, meeting_id: str) -> HttpResponse:
     """Restart live for a webinar."""
     meeting = get_object_or_404(
         Meeting, meeting_id=meeting_id, site=get_current_site(request)
     )
 
-    if request.user != meeting.owner and not (
-        request.user.is_superuser or request.user.has_perm("meeting.end_meeting")
-    ):
+    if not can_end_meeting(request, meeting):
         display_message_with_icon(
             request, messages.ERROR, _("You can’t restart this webinar live.")
         )
