@@ -46,12 +46,6 @@ class VideoSpeaker(models.Model):
         verbose_name = _("Video speaker")
         verbose_name_plural = _("Video speakers")
         unique_together = ("video", "speaker", "role")
-        permissions = [
-            (
-                "add_videospeaker_anywhere",
-                _("Can add/manage video speakers on ANY video"),
-            ),
-        ]
 
     def __str__(self):
         return f"{self.speaker} - {self.role} on {self.video}"

@@ -77,7 +77,7 @@ _Validation:_ The `clean` and `save` methods ensure `time_end` is strictly great
 
 - Every speaker endpoint answers **403** when `USE_SPEAKER` is `False`.
 - `/api/speakers/`: read for authenticated users, write for superusers.
-- `/api/video-speakers/`: the list only contains speakers of videos the user can see. Reading is open to anyone who can see the video; writing needs to be the video owner, a co-owner, a superuser or to hold `completion.add_videospeaker_anywhere`. Moving a link to another video re-checks the rights on the target video.
+- `/api/video-speakers/`: the list only contains speakers of videos the user can see. Reading is open to anyone who can see the video; writing needs to be the video owner, a co-owner or a superuser. Moving a link to another video re-checks the rights on the target video.
 
 ### `CanManageContribution` (`src/apps/completion/permissions.py`)
 

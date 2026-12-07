@@ -60,8 +60,6 @@ class CanManageContribution(IsVideoOwnerOrCoOwnerOrHasPerm):
 class CanManageVideoSpeaker(IsVideoOwnerOrCoOwnerOrHasPerm):
     """Video speaker: owner/co-owner, superuser or has perm."""
 
-    perm_codename = "completion.add_videospeaker_anywhere"
-
     def has_object_permission(self, request, view, obj):
         """Reading is open (the queryset only holds visible videos), writing is not."""
         if request.method in permissions.SAFE_METHODS:

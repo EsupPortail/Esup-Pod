@@ -3,6 +3,7 @@ Esup-Pod - VideoSpeaker viewset.
 """
 
 from django_filters.rest_framework import DjangoFilterBackend
+from django.utils.translation import gettext_lazy as _
 from rest_framework import filters, permissions, viewsets
 from rest_framework.exceptions import PermissionDenied
 
@@ -46,11 +47,9 @@ class VideoSpeakerViewSet(viewsets.ModelViewSet):
 
     def _check_can_manage(self, video):
         """Raises PermissionDenied if the user cannot manage this video's speakers."""
-        if not user_can_manage_video(
-            self.request.user, video, CanManageVideoSpeaker.perm_codename
-        ):
+        if not user_can_manage_video(self.request.user, video):
             raise PermissionDenied(
-                "You do not have permission to manage speakers of this video."
+                _("You do not have permission to manage speakers of this video.")
             )
 
     def perform_create(self, serializer):
