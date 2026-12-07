@@ -3301,7 +3301,7 @@ msgstr "Le fichier vidéo n’a pas été téléversé sur Pod"
 #: pod/live/admin.py
 #, python-format
 msgid "%(field)s: the assigned manager \"%(manager)s\" is marked as inactive."
-msgstr "%(field)s : le manager affecté « %(manager)s » est déclaré inactif."
+msgstr "%(field)s : le manager affecté « %(manager)s » est déclaré inactif."
 
 #: pod/live/admin.py pod/live/models.py
 msgid "QR code to record immediately an event"
@@ -9457,7 +9457,7 @@ msgstr[1] "Vos vidéos arrivent bientôt à leur date limite de suppression."
 
 #: pod/video/management/commands/check_obsolete_videos.py
 msgid "Archived videos:"
-msgstr "Vidéos archivées :"
+msgstr "Vidéos archivées :"
 
 #: pod/video/management/commands/check_obsolete_videos.py
 msgid "(additional owner)"
@@ -9465,7 +9465,7 @@ msgstr "(propriétaire additionnel)"
 
 #: pod/video/management/commands/check_obsolete_videos.py
 msgid "Deleted videos:"
-msgstr "Vidéo supprimées :"
+msgstr "Vidéo supprimées :"
 
 #: pod/video/management/commands/check_obsolete_videos.py
 #, python-format
@@ -9496,10 +9496,10 @@ msgid_plural ""
 "videos:"
 msgstr[0] ""
 "Si vous souhaitez la conserver, vous pouvez modifier la date de suppression "
-"en éditant votre vidéo :"
+"en éditant votre vidéo :"
 msgstr[1] ""
 "Si vous souhaitez les conserver, vous pouvez modifier leur date de "
-"suppression en éditant vos vidéos :"
+"suppression en éditant vos vidéos :"
 
 #: pod/video/management/commands/check_obsolete_videos.py
 #, python-format
@@ -9508,7 +9508,7 @@ msgid ""
 "establishment at this address(es): %(email_address)s."
 msgstr ""
 "Si vous souhaitez les conserver, veuillez contacter le(s) gestionnaire(s) en "
-"charge de votre établissement à l’adresse suivante : %(email_address)s."
+"charge de votre établissement à l’adresse suivante : %(email_address)s."
 
 #: pod/video/management/commands/check_obsolete_videos.py
 #, python-format
@@ -9525,8 +9525,8 @@ msgstr[1] "Vos vidéos seront bientôt obsolètes"
 #, python-format
 msgid "In %(deadline)s day, on %(date)s:"
 msgid_plural "In %(deadline)s days, on %(date)s:"
-msgstr[0] "Dans %(deadline)s jour, le %(date)s :"
-msgstr[1] "Dans %(deadline)s jours, le %(date)s :"
+msgstr[0] "Dans %(deadline)s jour, le %(date)s :"
+msgstr[1] "Dans %(deadline)s jours, le %(date)s :"
 
 #: pod/video/management/commands/check_obsolete_videos.py
 msgid "Choose an action for my video"
@@ -9535,8 +9535,8 @@ msgstr "Choisir une action pour ma vidéo"
 #: pod/video/management/commands/check_obsolete_videos.py
 msgid "You can choose to do an action on your video:"
 msgid_plural "You can choose to do an action on your videos:"
-msgstr[0] "Vous pouvez choisir d’effectuer une action sur votre vidéo :"
-msgstr[1] "Vous pouvez choisir d’effectuer une action sur vos vidéos :"
+msgstr[0] "Vous pouvez choisir d’effectuer une action sur votre vidéo :"
+msgstr[1] "Vous pouvez choisir d’effectuer une action sur vos vidéos :"
 
 #: pod/video/management/commands/check_obsolete_videos.py
 msgid ""
@@ -9767,7 +9767,7 @@ msgid ""
 "the model’s guidelines: <strong>%s</strong>"
 msgstr ""
 "Bonjour ! La date limite pour les vidéos suivantes a été prolongée "
-"conformément aux directives du modèle : <strong>%s</strong>"
+"conformément aux directives du modèle : <strong>%s</strong>"
 
 #: pod/video/management/commands/respite_launcher.py
 msgid ""
