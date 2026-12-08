@@ -18,6 +18,7 @@ from src.apps.completion.models import (
     Speaker,
     VideoSpeaker,
 )
+from src.apps.tests.utils import results
 from src.apps.video.models import Video
 
 User = get_user_model()
@@ -37,12 +38,6 @@ def make_roles():
         code="actor",
         defaults={"label": "Actor", "category": Role.Category.SPEAKER},
     )
-
-
-def results(response):
-    """Returns the list of results of a (possibly paginated) response."""
-    data = response.data
-    return data.get("results", data) if isinstance(data, dict) else data
 
 
 class SpeakerModelTests(TestCase):
