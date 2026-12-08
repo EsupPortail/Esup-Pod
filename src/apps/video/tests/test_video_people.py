@@ -20,6 +20,7 @@ from src.apps.video.models import Video
 
 User = get_user_model()
 
+
 class VideoPeopleTests(APITestCase):
     """Speakers and contributors seen through the video endpoints."""
 
