@@ -19,6 +19,8 @@ from src.apps.collection.filters import ChannelFilterSet, PlaylistFilterSet
 from src.apps.collection.models import (
     Channel,
     Favorite,
+    Homepage,
+    HomepageItem,
     Playlist,
     PlaylistItem,
     Theme,
@@ -31,10 +33,13 @@ from src.apps.collection.permissions import (
 from src.apps.collection.serializers import (
     ChannelSerializer,
     FavoriteSerializer,
+    HomepageSerializer,
+    HomepageItemSerializer,
     PlaylistSerializer,
     ThemeSerializer,
 )
 from src.apps.video.models import Video
+from django.utils.translation import gettext_lazy as _
 
 
 @extend_schema_view(
@@ -419,3 +424,122 @@ class FavoriteViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         """Set the current user upon favorite creation."""
         serializer.save(user=self.request.user)
+
+
+@extend_schema_view(
+    list=extend_schema(
+        summary="List homepages",
+        description="Returns available homepages with their active visible videos.",
+    ),
+    retrieve=extend_schema(
+        summary="Retrieve a homepage",
+        description="Returns a specific homepage configuration and its items.",
+    ),
+    create=extend_schema(
+        summary="Create a homepage",
+        description="Creates a new homepage configuration.",
+    ),
+    update=extend_schema(
+        summary="Update a homepage",
+        description="Fully updates a homepage configuration.",
+    ),
+    partial_update=extend_schema(
+        summary="Partially update a homepage",
+        description="Updates one or more fields of a homepage configuration.",
+    ),
+    destroy=extend_schema(
+        summary="Delete a homepage",
+        description="Permanently deletes a homepage configuration.",
+    ),
+)
+class HomepageViewSet(viewsets.ModelViewSet):
+    """Manage homepages and expose their active visible items."""
+
+    serializer_class = HomepageSerializer
+    lookup_field = "slug"
+
+    def get_permissions(self):
+        """Allow public reads and restrict homepage and video changes to staff."""
+        if self.action in (
+            "create",
+            "update",
+            "partial_update",
+            "destroy",
+            "add_video",
+            "remove_video",
+        ):
+            return [permissions.IsAdminUser()]
+        return [permissions.AllowAny()]
+
+    def get_queryset(self):
+        """Return homepages prefetched with items and videos."""
+        return Homepage.objects.prefetch_related("items", "items__video").order_by("id")
+
+    @extend_schema(
+        summary="Add a video to a homepage",
+        responses={201: HomepageItemSerializer},
+        request={
+            "application/json": {
+                "type": "object",
+                "properties": {
+                    "video": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "description": "ID of the published video to add.",
+                    }
+                },
+                "required": ["video"],
+            }
+        },
+    )
+    @action(detail=True, methods=["post"], url_path="add_video")
+    def add_video(self, request, slug=None):
+        """Attach a video (by ID) to the homepage identified by slug."""
+        homepage = self.get_object()
+        payload = {
+            "homepage": homepage.pk,
+            "video": request.data.get("video"),
+        }
+        serializer = HomepageItemSerializer(data=payload)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+    @extend_schema(
+        summary="Remove a video from a homepage",
+        responses={204: None},
+        request={
+            "application/json": {
+                "type": "object",
+                "properties": {
+                    "video": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "description": "ID of the published video to remove.",
+                    }
+                },
+                "required": ["video"],
+            }
+        },
+    )
+    @action(detail=True, methods=["post"], url_path="remove_video")
+    def remove_video(self, request, slug=None):
+        """Detach a video (by ID) from the homepage identified by slug."""
+        homepage = self.get_object()
+        video_id = request.data.get("video") or request.query_params.get("video")
+        if not video_id:
+            return Response(
+                {"video": _("This field is required.")},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        deleted_count = HomepageItem.objects.filter(
+            homepage=homepage,
+            video_id=video_id,
+        ).delete()
+        if deleted_count == 0:
+            return Response(
+                {"detail": _("Video not found on this homepage.")},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        return Response(status=status.HTTP_204_NO_CONTENT)
