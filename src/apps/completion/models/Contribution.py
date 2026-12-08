@@ -6,6 +6,8 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
+from .Role import Role
+
 
 class Contribution(models.Model):
     """
@@ -73,6 +75,11 @@ class Contribution(models.Model):
             self.video_id and self.contributor_id and self.role_id
         ):  # Prevent crash when creating a new Contribution if contributor dosn't exist yet (in django admin)
             return
+
+        if self.role.category != Role.Category.CONTRIBUTOR:
+            raise ValidationError(
+                {"role": _("This role cannot be assigned to a contributor.")}
+            )
 
         if (
             Contribution.objects.filter(
