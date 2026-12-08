@@ -2,8 +2,8 @@
 Esup-Pod - Completion permissions.
 """
 
+from django.utils.translation import gettext_lazy as _
 from rest_framework import permissions
-
 from src.apps.completion.conf import completion_settings
 
 
@@ -26,7 +26,7 @@ def user_can_manage_video(user, video, perm_codename=None):
 class IsSpeakerModuleEnabled(permissions.BasePermission):
     """Denies access to the speaker endpoints when USE_SPEAKER is disabled."""
 
-    message = "The Speakers module is disabled."
+    message = _("The Speakers module is disabled (USE_SPEAKER=False).")
 
     def has_permission(self, request, view):
         """Allow only when the Speakers module is enabled."""

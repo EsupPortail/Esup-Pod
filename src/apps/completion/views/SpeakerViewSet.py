@@ -15,8 +15,6 @@ from src.apps.completion.serializers import SpeakerSerializer
 @extend_schema_view(
     list=extend_schema(
         summary="List speakers",
-        description="Global directory of speakers (people appearing in videos). "
-        "Disabled (403) when the Speakers module is off (`USE_SPEAKER`).",
     ),
 )
 class SpeakerViewSet(viewsets.ModelViewSet):
