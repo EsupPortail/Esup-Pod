@@ -2,11 +2,13 @@
 
 from django.conf import settings
 from django.contrib.sites.shortcuts import get_current_site
+from django.core.exceptions import ValidationError
 from django.core.handlers.wsgi import WSGIRequest
 from django.core.mail import mail_admins
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from .models import Meeting, LiveGateway, Livestream
+from .webinar import stop_webinar_livestream
 from pod.live.models import Event
 from pod.main.views import TEMPLATE_VISIBLE_SETTINGS
 from pod.video.models import Type
@@ -49,8 +51,6 @@ def search_for_available_livegateway(
     # List of live gateways used
     live_gateways_id_used = []
 
-    # Tip to allow same date format
-    meeting = Meeting.objects.get(id=meeting.id)
     # All recent webinars - older webinars are not included (5h is max duration)
     # Not including the current webinar
     webinars_list = list(
@@ -181,10 +181,22 @@ def manage_webinar(meeting: Meeting, created: bool, live_gateway: LiveGateway) -
         # Create livestream and event
         create_livestream_event(meeting, live_gateway)
 
-    # When uncheck is_webinar for an existent meeting
-    if not meeting.is_webinar and livestream:
-        # Delete livestream and event if it's not a webinar (unchecked)
-        livestream.event.delete()
+
+def remove_webinar_livestreams(meeting: Meeting) -> None:
+    """Stop an active webinar and remove its associated events and livestreams."""
+    livestreams = list(Livestream.objects.select_for_update().filter(meeting=meeting))
+    if any(livestream.status == 1 for livestream in livestreams):
+        try:
+            stop_webinar_livestream(meeting.pk, force=True)
+        except ValueError as error:
+            raise ValidationError(
+                _("Error to stop webinar mode for “%(name)s” meeting: %(exc)s"),
+                params={"name": meeting.name, "exc": str(error)},
+            ) from error
+
+    Event.objects.filter(
+        pk__in=[livestream.event_id for livestream in livestreams]
+    ).delete()
 
 
 def create_livestream_event(meeting: Meeting, live_gateway: LiveGateway) -> None:
