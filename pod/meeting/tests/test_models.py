@@ -114,10 +114,44 @@ class MeetingTestCase(TestCase):
         newmeeting1 = Meeting.objects.get(id=1)
         self.assertEqual(newmeeting1.name, "New Test!")
         self.assertEqual(newmeeting1.get_hashkey(), meeting1.get_hashkey())
-        meeting_id = "%04d-%s" % (newmeeting1.id, slugify(newmeeting1.name))
         self.assertEqual(newmeeting1.meeting_id, meeting_id)
         self.assertEqual(created_at, newmeeting1.created_at)
         self.assertNotEqual(updated_at, newmeeting1.updated_at)
+
+    def test_meeting_id_uses_the_allocated_primary_key_after_deletion(self):
+        """Use the database sequence even when the last meeting was deleted."""
+        owner = User.objects.get(username="pod")
+        previous = Meeting.objects.create(name="Previous room", owner=owner)
+        previous_pk = previous.pk
+        previous.delete()
+
+        meeting = Meeting.objects.create(name="New room", owner=owner)
+        self.assertGreater(meeting.pk, previous_pk)
+        self.assertEqual(meeting.meeting_id, f"{meeting.pk:04d}-new-room")
+        meeting.refresh_from_db()
+        self.assertEqual(meeting.meeting_id, f"{meeting.pk:04d}-new-room")
+
+    def test_current_or_next_start_follows_the_original_recurrence(self):
+        """Follow the original two-week schedule and stop after its final occurrence."""
+        start = timezone.make_aware(datetime(2025, 2, 3, 14))
+        meeting = Meeting(
+            start_at=start,
+            expected_duration=timezone.timedelta(hours=1),
+            recurrence=Meeting.WEEKLY,
+            frequency=2,
+            weekdays="0",
+            recurring_until=date(2025, 2, 17),
+        )
+        self.assertEqual(
+            meeting.current_or_next_start(start + timezone.timedelta(minutes=30)), start
+        )
+        last_start = start + timezone.timedelta(weeks=2)
+        self.assertEqual(
+            meeting.current_or_next_start(start + timezone.timedelta(days=1)), last_start
+        )
+        self.assertIsNone(
+            meeting.current_or_next_start(last_start + timezone.timedelta(hours=1))
+        )
 
     def test_meetings_additional_owners(self):
         """Add additional_owners to a meeting."""
