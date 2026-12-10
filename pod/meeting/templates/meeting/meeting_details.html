@@ -1,0 +1,79 @@
+{% load i18n %}
+
+<div class="d-grid gap-3">
+  {% if statuses %}
+    <div class="d-flex flex-wrap gap-2">
+      {% for label, value in statuses.items %}
+        <div class="meeting-detail-status{% if value == 'true' %} meeting-detail-status-positive{% endif %}">
+          {% if value == 'true' %}
+            <i class="bi bi-check-circle" aria-hidden="true"></i>
+          {% elif value == 'false' %}
+            <i class="bi bi-dash-circle" aria-hidden="true"></i>
+          {% endif %}
+          <span>{{ label }}</span>
+          <strong>{% if value == 'true' %}{% trans 'Yes' %}{% elif value == 'false' %}{% trans 'No' %}{% else %}{{ value }}{% endif %}</strong>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  {% if statistics %}
+    <dl class="meeting-detail-statistics mb-0">
+      {% for statistic in statistics %}
+        <div class="meeting-detail-statistic">
+          <dt class="small fw-normal">{{ statistic.label }}</dt>
+          <dd class="mb-0 d-flex flex-wrap align-items-center gap-2">
+            <i class="bi {{ statistic.icon }}" aria-hidden="true"></i>
+            <span class="fs-4 fw-semibold">{{ statistic.value }}</span>
+          </dd>
+        </div>
+      {% endfor %}
+    </dl>
+  {% endif %}
+
+  {% if attendees_label %}
+    <section class="meeting-detail-attendees" aria-labelledby="meetingDetailsAttendees">
+      <h3 class="h6 mb-2" id="meetingDetailsAttendees">{{ attendees_label }}</h3>
+      {% if attendees %}
+        <ul class="meeting-detail-attendee-list list-unstyled mb-0">
+          {% for attendee in attendees %}
+            <li class="meeting-detail-attendee">
+              <div class="d-flex flex-wrap align-items-center gap-2">
+                {% if attendee.name %}
+                  <span class="meeting-detail-icon"><i class="bi bi-person" aria-hidden="true"></i></span>
+                  <span class="flex-grow-1 fw-semibold text-break">
+                    <span class="visually-hidden">{{ name_label }}</span>
+                    {{ attendee.name }}
+                  </span>
+                {% endif %}
+                {% if attendee.role %}
+                  <span class="meeting-detail-role{% if attendee.role == 'MODERATOR' %} meeting-detail-status-positive{% endif %}">
+                    <span class="visually-hidden">{{ role_label }}</span>
+                    {% if attendee.role == 'MODERATOR' %}
+                      {% trans 'Moderators' %}
+                    {% elif attendee.role == 'VIEWER' %}
+                      {% trans 'Viewer' %}
+                    {% else %}
+                      {{ attendee.role }}
+                    {% endif %}
+                  </span>
+                {% endif %}
+              </div>
+              {% if attendee.fields %}
+                <div class="small mt-2">
+                  {% include 'meeting/meeting_detail_fields.html' with fields=attendee.fields only %}
+                </div>
+              {% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="small mb-0 p-3 meeting-detail-empty">{% trans 'None' %}</p>
+      {% endif %}
+    </section>
+  {% endif %}
+
+  {% if fields %}
+    {% include 'meeting/meeting_detail_fields.html' with fields=fields only %}
+  {% endif %}
+</div>
