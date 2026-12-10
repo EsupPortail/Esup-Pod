@@ -7,7 +7,7 @@ We invite you to use this as a starting point to establish your own model.
 
 
 def calcul(parameters, dry_mode: bool = True):
-    """Determine if the video should be sent to the archive FTP server"""
+    """To determine if we send the archive package to the FTP server."""
 
     # id: Id of the video (int)
     # title: Title of the video (string)

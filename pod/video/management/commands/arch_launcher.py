@@ -14,10 +14,8 @@ from django.utils.translation import gettext_lazy as _
 
 from django.core.management import BaseCommand, CommandError
 
-from pod.video.management.commands.respite_launcher import Vdata
-
 from pod.video.models import Video
-from pod.video.utils import BASE_DIR, archive_and_get_link
+from pod.video.utils import BASE_DIR, archive_and_get_link, VideoMetadatas
 
 from django.conf import settings
 
@@ -28,7 +26,6 @@ STFP_USER_ARCHIVE = getattr(settings, "STFP_USER_ARCHIVE", "")
 STFP_PASSWORD_ARCHIVE = getattr(settings, "STFP_PASSWORD_ARCHIVE", "")
 STFP_REMOTE_DIR = getattr(settings, "STFP_REMOTE_DIR", "")
 STFP_PORT = getattr(settings, "STFP_PORT", "22")
-
 ARCH_MODEL = getattr(settings, "ARCH_MODEL", "base_arch")
 
 
@@ -52,7 +49,7 @@ class Command(BaseCommand):
 
         for vid in videos:
 
-            vdata = Vdata()
+            vdata = VideoMetadatas()
             data = vdata.get_video_data(vid)
 
             if (self._load_arch_model(ARCH_MODEL).calcul(data, self.dry_mode)):
@@ -85,7 +82,6 @@ class Command(BaseCommand):
                             "DRY MODE : It would create an archive and sent it to the FTP SERVER"
                         )
                     )
-
             else :
                 self.stdout.write(
                     self.style.WARNING(
