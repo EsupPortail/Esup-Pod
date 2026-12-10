@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Pod\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-25 11:58+0100\n"
+"POT-Creation-Date: 2026-12-03 16:41+0000\n"
 "PO-Revision-Date: \n"
 "Last-Translator: obado <bado@unice.fr>\n"
 "Language-Team: Pod Team cotech-esup-pod@esup-portail.org\n"
@@ -3301,7 +3301,7 @@ msgstr "Le fichier vidéo n’a pas été téléversé sur Pod"
 #: pod/live/admin.py
 #, python-format
 msgid "%(field)s: the assigned manager \"%(manager)s\" is marked as inactive."
-msgstr "%(field)s : le manager affecté « %(manager)s » est déclaré inactif."
+msgstr "%(field)s : le manager affecté « %(manager)s » est déclaré inactif."
 
 #: pod/live/admin.py pod/live/models.py
 msgid "QR code to record immediately an event"
@@ -9360,15 +9360,6 @@ msgstr "Une note ne peut pas être vide"
 msgid "A comment can’t be empty"
 msgstr "Un commentaire ne peut pas être vide"
 
-#: pod/video/forms.py pod/video/templates/videos/archive_or_not.html
-msgid "Archive"
-msgstr "Archiver"
-
-#: pod/video/forms.py
-#, python-format
-msgid "Extend (Automatically by %(rrd)s days)"
-msgstr "Prolonger (Automatiquement de %(rrd)s jours)"
-
 #: pod/video/forms.py
 #, python-format
 msgid ""
@@ -9416,6 +9407,23 @@ msgstr "Choix en matière d’obsolescence"
 msgid "Your preference regarding the future of your video on this platform."
 msgstr "Vos préférences quant au futur de votre vidéo sur cette plateforme."
 
+#: pod/video/forms.py
+msgid ""
+"This video is not eligible for archiving because it does not contain enough "
+"information (title, description, discipline, keywords, etc.)."
+msgstr ""
+"Cette vidéo n’est pas éligible à l’archivage car elle ne comporte pas assez "
+"d’informations (titre, description, discipline, mots-clés etc.)."
+
+#: pod/video/forms.py pod/video/templates/videos/archive_or_not.html
+msgid "Archive"
+msgstr "Archiver"
+
+#: pod/video/forms.py
+#, python-format
+msgid "Extend (Automatically by %(rrd)s days)"
+msgstr "Prolonger (Automatiquement de %(rrd)s jours)"
+
 #: pod/video/management/commands/check_obsolete_videos.py
 #: pod/video/management/commands/respite_launcher.py
 msgid "An Error occurred while processing."
@@ -9436,84 +9444,125 @@ msgid "%s video(s) archived."
 msgstr "%s vidéo(s) archivée(s)."
 
 #: pod/video/management/commands/check_obsolete_videos.py
-msgid "You can choose to do an action on your video:"
-msgstr "Vous pouvez choisir d’effectuer une action sur votre vidéo :"
-
-#: pod/video/management/commands/check_obsolete_videos.py
-msgid "Choose an action for my video"
-msgstr "Choisir une action pour ma vidéo"
-
-#: pod/video/management/commands/check_obsolete_videos.py
-msgid ""
-"Unless you take action, your video will be archived (unpublished) and may be "
-"deleted."
-msgstr ""
-"Sans action de votre part, votre vidéo sera archivée (dépubliée) et pourra "
-"être supprimée."
-
-#: pod/video/management/commands/check_obsolete_videos.py
 #: pod/video/management/commands/check_video_owner_exists.py
 #, python-format
 msgid "Hello %(name)s,"
 msgstr "Bonjour %(name)s,"
 
 #: pod/video/management/commands/check_obsolete_videos.py
-#, python-format
-msgid ""
-"Your video entitled <a href=\"%(scheme)s:%(url)s\">“%(title)s”</a> will soon "
-"arrive at the deletion deadline."
-msgstr ""
-"Votre vidéo intitulée « <a href=\"%(scheme)s:%(url)s\">%(title)s</a> » "
-"arrive bientôt à la date limite de suppression."
+msgid "Your video has reached its deletion deadline."
+msgid_plural "Your videos have reached their deletion deadline."
+msgstr[0] "Votre vidéo arrive bientôt à sa date limite de suppression."
+msgstr[1] "Vos vidéos arrivent bientôt à leur date limite de suppression."
+
+#: pod/video/management/commands/check_obsolete_videos.py
+msgid "Archived videos:"
+msgstr "Vidéos archivées :"
+
+#: pod/video/management/commands/check_obsolete_videos.py
+msgid "(additional owner)"
+msgstr "(propriétaire additionnel)"
+
+#: pod/video/management/commands/check_obsolete_videos.py
+msgid "Deleted videos:"
+msgstr "Vidéo supprimées :"
 
 #: pod/video/management/commands/check_obsolete_videos.py
 #, python-format
-msgid "It will be unpublished on <strong>%(date_delete)s</strong>."
-msgstr "Elle sera dépubliée le <strong>%(date_delete)s</strong>."
+msgid "Sending archiving/deletion mail to %(email)s for %(nb)s video(s)."
+msgstr ""
+"Envoi du courriel d’archivage/suppression à %(email)s pour %(nb)s video(s)."
+
+#: pod/video/management/commands/check_obsolete_videos.py
+msgid ""
+"The following video will soon arrive at the deletion deadline and will be "
+"archived (unpublished) on the date indicated."
+msgid_plural ""
+"The following videos will soon arrive at the deletion deadline and will be "
+"archived (unpublished) on the indicated dates."
+msgstr[0] ""
+"La vidéo suivante arrive bientôt à la date limite de suppression et sera "
+"archivée (dépubliée) à la date indiquée."
+msgstr[1] ""
+"Les vidéos suivantes arrivent bientôt à leur date limite de suppression et "
+"seront archivées (dépubliées) aux dates indiquées."
 
 #: pod/video/management/commands/check_obsolete_videos.py
 msgid ""
 "If you want to keep it, you can change the removal date by editing your "
 "video:"
-msgstr ""
+msgid_plural ""
+"If you want to keep them, you can change the removal date by editing your "
+"videos:"
+msgstr[0] ""
 "Si vous souhaitez la conserver, vous pouvez modifier la date de suppression "
 "en éditant votre vidéo :"
+msgstr[1] ""
+"Si vous souhaitez les conserver, vous pouvez modifier leur date de "
+"suppression en éditant vos vidéos :"
 
 #: pod/video/management/commands/check_obsolete_videos.py
 #, python-format
 msgid ""
-"Your video entitled “%(title)s” will soon arrive at the deletion deadline."
-msgstr ""
-"Votre vidéo intitulée « %(title)s » arrive bientôt à la date limite de "
-"suppression."
-
-#: pod/video/management/commands/check_obsolete_videos.py
-#, python-format
-msgid "It will be deleted on %(date_delete)s."
-msgstr "Elle sera supprimée le %(date_delete)s."
-
-#: pod/video/management/commands/check_obsolete_videos.py
-#, python-format
-msgid ""
-"If you want to keep it, please contact the manager(s) in charge of your "
+"If you want to keep them, please contact the manager(s) in charge of your "
 "establishment at this address(es): %(email_address)s."
 msgstr ""
-"Si vous souhaitez la conserver, veuillez contacter le(s) gestionnaire(s) en "
+"Si vous souhaitez les conserver, veuillez contacter le(s) gestionnaire(s) en "
 "charge de votre établissement à l’adresse suivante : %(email_address)s."
 
 #: pod/video/management/commands/check_obsolete_videos.py
-#: pod/video/management/commands/check_video_owner_exists.py
 #, python-format
-msgid "Sending mail to %(to_email)s for video %(title)s."
-msgstr "Envoi d’un courriel à %(to_email)s pour la vidéo %(title)s."
+msgid "Sending aggregated mail to %(email)s for %(nb)s video(s)."
+msgstr "Envoi d’un courriel aggrégé à %(email)s pour %(nb)s video(s)."
 
 #: pod/video/management/commands/check_obsolete_videos.py
 msgid "Your video will be obsolete soon"
-msgstr "Votre vidéo sera bientôt obsolète"
+msgid_plural "Your videos will be obsolete soon"
+msgstr[0] "Votre vidéo sera bientôt obsolète"
+msgstr[1] "Vos vidéos seront bientôt obsolètes"
+
+#: pod/video/management/commands/check_obsolete_videos.py
+#, python-format
+msgid "In %(deadline)s day, on %(date)s:"
+msgid_plural "In %(deadline)s days, on %(date)s:"
+msgstr[0] "Dans %(deadline)s jour, le %(date)s :"
+msgstr[1] "Dans %(deadline)s jours, le %(date)s :"
+
+#: pod/video/management/commands/check_obsolete_videos.py
+msgid "Choose an action for my video"
+msgstr "Choisir une action pour ma vidéo"
+
+#: pod/video/management/commands/check_obsolete_videos.py
+msgid "You can choose to do an action on your video:"
+msgid_plural "You can choose to do an action on your videos:"
+msgstr[0] "Vous pouvez choisir d’effectuer une action sur votre vidéo :"
+msgstr[1] "Vous pouvez choisir d’effectuer une action sur vos vidéos :"
+
+#: pod/video/management/commands/check_obsolete_videos.py
+msgid ""
+"Unless you take action, your video will be archived (unpublished) and may be "
+"deleted."
+msgid_plural ""
+"Unless you take action, your videos will be archived (unpublished) and may "
+"be deleted."
+msgstr[0] ""
+"Sans action de votre part, votre vidéo sera archivée (dépubliée) et pourra "
+"être supprimée."
+msgstr[1] ""
+"Sans action de votre part, vos vidéos seront archivées (dépubliées) et "
+"pourront être supprimées."
 
 #: pod/video/management/commands/check_obsolete_videos.py
 msgid "archive it (it will be unpublished and no longer accessible)"
 msgstr "archiver votre vidéo (elle sera dépubliée et ne sera plus accessible)"
+
+#: pod/video/management/commands/check_obsolete_videos.py
+msgid ""
+"for the eligible videos, i.e. those with enough information (title, "
+"description, discipline, keywords, etc.)"
+msgstr ""
+"pour les vidéos éligibles, c’est-à-dire comportant assez d’informations "
+"(titre, description, discipline, mots-clés, etc.)"
 
 #: pod/video/management/commands/check_obsolete_videos.py
 msgid "postpone it’s deletion date"
@@ -9591,11 +9640,6 @@ msgstr ""
 "Le(s) gestionnaire(s) de « %(estab)s » ont été notifié(s) de %(nb)s vidéo(s) "
 "archivée(s)."
 
-#: pod/video/management/commands/check_obsolete_videos.py
-#, python-format
-msgid "In %(deadline)s days:"
-msgstr "Dans %(deadline)s jours :"
-
 #: pod/video/management/commands/check_video_owner_exists.py
 msgid "For information, you will find below the list of reaffected videos."
 msgstr ""
@@ -9637,6 +9681,11 @@ msgstr ""
 "Vous avez été automatiquement désigné comme titulaire, car l’ancien "
 "titulaire ne fait plus partie de l’établissement et que vous étiez "
 "auparavant propriétaire additionnel."
+
+#: pod/video/management/commands/check_video_owner_exists.py
+#, python-format
+msgid "Sending mail to %(to_email)s for video %(title)s."
+msgstr "Envoi d’un courriel à %(to_email)s pour la vidéo %(title)s."
 
 #: pod/video/management/commands/check_video_owner_exists.py
 msgid "You have been designated as the owner of a video"
@@ -9718,7 +9767,7 @@ msgid ""
 "the model’s guidelines: <strong>%s</strong>"
 msgstr ""
 "Bonjour ! La date limite pour les vidéos suivantes a été prolongée "
-"conformément aux directives du modèle : <strong>%s</strong>"
+"conformément aux directives du modèle : <strong>%s</strong>"
 
 #: pod/video/management/commands/respite_launcher.py
 msgid ""
@@ -12121,6 +12170,30 @@ msgstr "Résultats de la recherche"
 msgid "Esup-Pod xAPI"
 msgstr "xAPI Esup-Pod"
 
+#, python-format
+#~ msgid "Your video(s) have reached their deletion deadline."
+#~ msgstr ""
+#~ "Votre/vos vidéo(s) arrive(nt) bientôt à la date limite de suppression."
+
+#~ msgid "Delete the playlist"
+#~ msgstr "Supprimer la liste de lecture"
+
+#, python-format
+#~ msgid ""
+#~ "Your video entitled <a href=\"%(scheme)s:%(url)s\">“%(title)s”</a> will "
+#~ "soon arrive at the deletion deadline."
+#~ msgstr ""
+#~ "Votre vidéo intitulée « <a href=\"%(scheme)s:%(url)s\">%(title)s</a> » "
+#~ "arrive bientôt à la date limite de suppression."
+
+#, python-format
+#~ msgid "It will be unpublished on <strong>%(date_delete)s</strong>."
+#~ msgstr "Elle sera dépubliée le <strong>%(date_delete)s</strong>."
+
+#, python-format
+#~ msgid "It will be deleted on %(date_delete)s."
+#~ msgstr "Elle sera supprimée le %(date_delete)s."
+
 #~ msgid "Url of the stream"
 #~ msgstr "Adresse du flux"
 
@@ -12150,6 +12223,3 @@ msgstr "xAPI Esup-Pod"
 #~ msgid "You cannot access this playlist because it is private."
 #~ msgstr ""
 #~ "Vous ne pouvez pas accéder à cette liste de lecture car elle est privée."
-
-#~ msgid "Delete the playlist"
-#~ msgstr "Supprimer la liste de lecture"

@@ -121,6 +121,8 @@ from .utils import (
     get_headband,
     get_id_from_request,
     get_video_access,
+    can_video_be_archived,
+    is_affiliation_authorized,
     is_archiving_authorized,
     pagination_data,
     sort_videos_list,
@@ -3932,9 +3934,13 @@ def video_respite(request, slug):
         else:
             return redirect("video:video", slug=slug)
 
+    archiving_authorized = is_affiliation_authorized(vid)
+    archiving_eligible = archiving_authorized and can_video_be_archived(vid)
+
     form = ArchiveChoiceForm(
         request.POST or None,
-        archiving_authorized=is_archiving_authorized(vid),
+        archiving_authorized=archiving_authorized,
+        archiving_eligible=archiving_eligible,
     )
 
     return render(
@@ -3946,6 +3952,8 @@ def video_respite(request, slug):
             "video": vid,
             "ENABLE_PAGE_OBSO_MAIL": ENABLE_PAGE_OBSO_MAIL,
             "display_or_not": display_or_not,
+            "archiving_authorized": archiving_authorized,
+            "archiving_eligible": archiving_eligible,
         },
     )
 
@@ -3973,7 +3981,7 @@ def valid_form_respite(request, slug=None):
                     },
                 )
             case "Archive":
-                if is_archiving_authorized(vid):
+                if is_affiliation_authorized(vid) and can_video_be_archived(vid):
                     return render(
                         request,
                         "videos/archive_or_not.html",
