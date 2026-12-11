@@ -49,11 +49,7 @@ pod@pod:~/django_projects/podv4$ workon django_pod4
 
 Lors de l’exécution de la commande `make statics` (équivalent de `python manage.py collectstatic --no-input --clear`), si vous obtenez l’erreur du type `npm@10.8.1: The engine "node" is incompatible with this module. Expected version "^18.17.0 || >=20.5.0". Got "18.12.1"`, cela provient de la version de NodeJS.
 
-Il suffit alors de mettre à jour NodeJS via la commande suivante (à adapter selon votre environnement) :
-
-```sh
-sudo apt install nodejs
-```
+Pour Debian/Ubuntu, suivre la [procédure de mise à jour de NodeJS](upgrade_nodejs_fr), puis relancer la génération des fichiers statiques.
 
 ### Mise à jour des paramètres
 

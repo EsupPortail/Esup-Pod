@@ -84,6 +84,7 @@ lang: fr
 
 * [Mise à jour standard](upgrade_standalone_fr)
 * [Mise à jour via Docker](upgrade_docker_fr)
+* [Mise à jour de NodeJS](upgrade_nodejs_fr)
 
 ## Migration
 

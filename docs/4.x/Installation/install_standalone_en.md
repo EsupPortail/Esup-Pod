@@ -567,33 +567,40 @@ pod@pod:$ sudo systemctl enable elasticsearch
 
 ### Installing dependencies
 
-To install the dependencies, you must first install nodejs, npm and yarn. Installation does not work with nodejs 12.x
+Before installing the dependencies, install the latest available release of **NodeJS 24.x (LTS)**, along with npm and **Yarn Classic 1.22.22**.
+
+> Switching to [Yarn Modern](https://yarnpkg.com/migration/guide) requires migrating and validating the project, particularly dependency installation and static file generation.
+{: .alert .alert-info}
+
+> [video.js 8.24.2](https://github.com/videojs/video.js/blob/v8.24.2/package.json) requires NodeJS `^22.13.0 || >=24`. Versions 18 and 20 are incompatible and cause a `The engine "node" is incompatible with this module` error when installing dependencies.
+{: .alert .alert-warning}
+
+For an existing installation, follow the [NodeJS update procedure](upgrade_nodejs_en).
 
 The reference is here: <https://github.com/nodesource/distributions>
 
-#### Debian
+#### Debian/Ubuntu
 
 ```sh
 (django_pod4) pod@pod:~/django_projects/podv4$ sudo apt-get update
 (django_pod4) pod@pod:~/django_projects/podv4$ sudo apt-get install -y ca-certificates curl gnupg
 (django_pod4) pod@pod:~/django_projects/podv4$ sudo mkdir -p /etc/apt/keyrings
 (django_pod4) pod@pod:~/django_projects/podv4$ curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key | sudo gpg --dearmor -o /etc/apt/keyrings/nodesource.gpg
-(django_pod4) pod@pod:~/django_projects/podv4$ NODE_MAJOR=18 && echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_$NODE_MAJOR.x nodistro main" | sudo tee /etc/apt/sources.list.d/nodesource.list
+(django_pod4) pod@pod:~/django_projects/podv4$ NODE_MAJOR=24 && echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_$NODE_MAJOR.x nodistro main" | sudo tee /etc/apt/sources.list.d/nodesource.list
 (django_pod4) pod@pod:~/django_projects/podv4$ sudo apt update && sudo apt install -y nodejs
-(django_pod4) pod@pod:~/django_projects/podv4$ sudo corepack enable
+(django_pod4) pod@pod:~/django_projects/podv4$ sudo /usr/bin/corepack enable --install-directory /usr/bin yarn
+(django_pod4) pod@pod:~/django_projects/podv4$ corepack install --global yarn@1.22.22
+(django_pod4) pod@pod:~/django_projects/podv4$ node --version
+(django_pod4) pod@pod:~/django_projects/podv4$ yarn --version
 ```
 
-#### CentOS
+Check that NodeJS reports a **v24.x** version and Yarn **1.22.22**.
 
-Alternatively, if you are on CentOS 8, install the nodejs+npm and yarn dependencies as follows:
+#### Other distributions
 
-```sh
-root@pod:~/$ dnf module reset nodejs
-root@pod:~/$ dnf module enable nodejs:14
-root@pod:~/$ dnf module -y update nodejs
-root@pod:~/$ yum install nodejs
-root@pod:~/$ npm install yarn -g
-```
+Also install **NodeJS 24.x**, npm and **Yarn Classic 1.22.22** using a method appropriate for your distribution. See the [NodeSource documentation](https://github.com/nodesource/distributions) for supported distributions.
+
+#### Installing JavaScript dependencies
 
 Go to the directory where the package.json is installed
 

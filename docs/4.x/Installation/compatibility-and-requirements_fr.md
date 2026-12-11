@@ -30,3 +30,14 @@ Au jour de la rédaction de cette documentation, cela serait Debian 12 / Bookwor
 Cf. [https://docs.djangoproject.com/en/5.0/faq/install/#what-python-version-can-i-use-with-django](https://docs.djangoproject.com/en/5.0/faq/install/#what-python-version-can-i-use-with-django)
 Au jour de la rédaction de cette documentation, cela serait la version 3.12.
 {: .alert .alert-info}
+
+## Quelle version de NodeJS utiliser avec Esup-Pod v4 ?
+
+Installer la dernière version disponible de **NodeJS 24.x (LTS)** et utiliser **Yarn Classic 1.22.22** pour les dépendances JavaScript.
+
+> Le passage à [Yarn moderne](https://yarnpkg.com/migration/guide) nécessite une migration et une validation du projet, notamment de l’installation des dépendances et de la génération des fichiers statiques.
+{: .alert .alert-info}
+
+[video.js 8.24.2](https://github.com/videojs/video.js/blob/v8.24.2/package.json) nécessite NodeJS `^22.13.0 || >=24` : les versions 18 et 20 ne conviennent pas.
+
+Consulter les [commandes d’installation](install_standalone_fr#installation-des-dépendances) ou la [procédure de mise à jour de NodeJS](upgrade_nodejs_fr) pour une installation existante.

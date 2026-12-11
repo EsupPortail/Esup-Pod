@@ -84,6 +84,7 @@ lang: en
 
 * [Stand alone upgrade](upgrade_standalone_en)
 * [Upgrade with Docker](upgrade_docker_en)
+* [Updating NodeJS](upgrade_nodejs_en)
 
 ## Migration
 
