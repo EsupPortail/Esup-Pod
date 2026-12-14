@@ -67,6 +67,27 @@ Activer Yarn avec [Corepack](https://github.com/nodejs/corepack#utility-commands
 sudo /usr/bin/corepack enable --install-directory /usr/bin yarn
 ```
 
+### Corriger les liens Yarn cassés après la mise à jour
+
+Après la mise à jour de NodeJS, les liens symboliques `/usr/bin/yarn` ou `/usr/bin/yarnpkg` peuvent encore pointer vers des fichiers de l’ancienne installation de Corepack, par exemple sous `/usr/share/nodejs/corepack/dist/`.
+Si la cible a disparu, `corepack enable` peut échouer avec une erreur telle que `ENOENT: no such file or directory, realpath '/usr/bin/yarnpkg'`.
+
+Supprimer uniquement les liens symboliques dont la cible est introuvable, puis relancer l’activation de Yarn pour que Corepack les recrée.
+
+```bash
+for lien in /usr/bin/yarn /usr/bin/yarnpkg; do
+    if [ -L "$lien" ] && [ ! -e "$lien" ]; then
+        sudo unlink -- "$lien"
+    fi
+done
+
+sudo /usr/bin/corepack enable --install-directory /usr/bin yarn
+```
+
+Une fois l’activation réussie, reprendre la procédure à l’étape de sélection de Yarn Classic 1.22.22 et de vérification des commandes, avec chaque compte concerné.
+
+### Sélectionner Yarn et vérifier les commandes
+
 Avec chaque compte concerné, sélectionner **Yarn Classic 1.22.22** et vérifier les commandes :
 
 ```sh
