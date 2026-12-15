@@ -46,6 +46,7 @@ class Command(BaseCommand):
         videos = Video.objects.exclude(owner__username=ARCHIVE_OWNER_USERNAME)
 
         for vid in videos:
+
             vdata = Vdata()
             data = vdata.get_video_data(vid)
 
@@ -93,6 +94,7 @@ class Command(BaseCommand):
             return importlib.import_module(
                 "pod.video.management.commands.arch_model." + model
             )
+
         except ModuleNotFoundError as e:
             self.stderr.write(self.style.ERROR(_("An Error occurred while processing.")))
             raise CommandError(
@@ -103,6 +105,7 @@ class Command(BaseCommand):
             raise CommandError(
                 _("Arch model import error: %(error)s") % {"error": e}
             ) from e
+
 
     def send_zip(self, file_path, sftp_host, sftp_user, sftp_password, remote_dir="/"):
         """Send the zip file to the specified FTP server using SFTP."""
