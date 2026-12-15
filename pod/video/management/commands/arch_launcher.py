@@ -106,7 +106,6 @@ class Command(BaseCommand):
                 _("Arch model import error: %(error)s") % {"error": e}
             ) from e
 
-
     def send_zip(self, file_path, sftp_host, sftp_user, sftp_password, remote_dir="/"):
         """Send the zip file to the specified FTP server using SFTP."""
         transport = paramiko.Transport((sftp_host, STFP_PORT))
