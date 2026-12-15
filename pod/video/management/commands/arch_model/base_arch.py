@@ -1,5 +1,5 @@
 """
-Esup-Pod - Base Respite model.
+Esup-Pod - Base Archive model.
 
 This is just a proof of concept, not intented to be used in production.
 We invite you to use this as a starting point to establish your own model.
@@ -7,7 +7,7 @@ We invite you to use this as a starting point to establish your own model.
 
 
 def calcul(parameters, dry_mode: bool = True):
-    """Calculate the number of days to add to date_delete"""
+    """Determine if the video should be sent to the archive FTP server"""
 
     # id: Id of the video (int)
     # title: Title of the video (string)
@@ -30,4 +30,4 @@ def calcul(parameters, dry_mode: bool = True):
     # additional_owners: Additional owner of the video (list)
     # categories: categories of the video (list)
 
-    return False
+    return True
