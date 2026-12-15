@@ -14,11 +14,12 @@ from django.utils.translation import gettext_lazy as _
 
 from django.core.management import BaseCommand, CommandError
 
+from pod.video.utils import VideoMetadatas
+
 from pod.video.models import Video
-from pod.video.utils import BASE_DIR, archive_and_get_link, VideoMetadatas
+from pod.video.utils import BASE_DIR, archive_and_get_link
 
 from django.conf import settings
-
 
 ARCHIVE_OWNER_USERNAME = getattr(settings, "ARCHIVE_OWNER_USERNAME", "archive")
 STFP_HOST_ARCHIVE = getattr(settings, "STFP_HOST_ARCHIVE", "")
@@ -48,7 +49,6 @@ class Command(BaseCommand):
         videos = Video.objects.exclude(owner__username=ARCHIVE_OWNER_USERNAME)
 
         for vid in videos:
-
             vdata = VideoMetadatas()
             data = vdata.get_video_data(vid)
 
@@ -109,6 +109,7 @@ class Command(BaseCommand):
 
     def send_zip(self, file_path, sftp_host, sftp_user, sftp_password, remote_dir="/"):
         """Send the zip file to the specified FTP server using SFTP."""
+
         transport = paramiko.Transport((sftp_host, STFP_PORT))
         transport.connect(
             username=sftp_user,
