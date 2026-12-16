@@ -26,7 +26,7 @@ STFP_HOST_ARCHIVE = getattr(settings, "STFP_HOST_ARCHIVE", "")
 STFP_USER_ARCHIVE = getattr(settings, "STFP_USER_ARCHIVE", "")
 STFP_PASSWORD_ARCHIVE = getattr(settings, "STFP_PASSWORD_ARCHIVE", "")
 STFP_REMOTE_DIR = getattr(settings, "STFP_REMOTE_DIR", "")
-STFP_PORT = getattr(settings, "STFP_PORT", "22")
+STFP_PORT = getattr(settings, "STFP_PORT", 22)
 ARCH_MODEL = getattr(settings, "ARCH_MODEL", "base_arch")
 
 
