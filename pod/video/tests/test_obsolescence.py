@@ -5,7 +5,6 @@ Test with `python manage.py test pod.video.tests.test_obsolescence  --settings=p
 
 import os
 import tempfile
-from datetime import date, timedelta
 
 from django.conf import settings
 from django.contrib.auth.models import User
@@ -20,7 +19,6 @@ from ..utils import archive_pack, check_csv_header, read_archived_csv
 
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from unittest.mock import MagicMock, patch
 
 from pod.video.management.commands.arch_launcher import Command
 from pod.video.utils import upload_zip_to_ftp
