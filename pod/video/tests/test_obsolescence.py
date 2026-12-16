@@ -25,6 +25,10 @@ from unittest.mock import MagicMock, patch
 from pod.video.management.commands.arch_launcher import Command
 from pod.video.utils import upload_zip_to_ftp
 
+from datetime import date, datetime, timedelta
+from pod.video.utils import VideoMetadatas
+from unittest.mock import MagicMock, patch
+
 DEFAULT_YEAR_DATE_DELETE = getattr(settings, "DEFAULT_YEAR_DATE_DELETE", 2)
 ARCHIVE_OWNER_USERNAME = getattr(settings, "ARCHIVE_OWNER_USERNAME", "archive")
 
@@ -740,3 +744,105 @@ class TestSendZip (SimpleTestCase):
             )
 
         self.mock_ftp_class.assert_not_called()
+
+
+class VideoMetadatasTestCase(TestCase):
+    """Test VideoMetadatas.get_video_data."""
+
+    def setUp(self):
+        self.video = MagicMock()
+
+        self.video.id = 123
+        self.video.title = "Test video"
+        self.video.get_viewcount.side_effect = [1500, 500]
+        self.video.is_draft = False
+        self.video.is_restricted = False
+
+        self.video.date_added = datetime.now() - timedelta(days=10)
+        self.video.date_delete = None
+        self.video.description = "Description de test"
+        self.video.duration = 3600
+        self.video.type = "VIDEO"
+
+        self.video.owner.username = "test_user"
+        self.video.additional_owners.all.return_value = [
+            "owner2",
+            "owner3",
+        ]
+
+        self.metadata = VideoMetadatas()
+
+    @patch("pod.video.utils.Channel.objects.filter", return_value=[])
+    @patch("pod.video.utils.Playlist.objects.filter")
+    @patch("pod.video.utils.Comment.objects.filter", return_value=[])
+    @patch("pod.video.utils.Discipline.objects.filter", return_value=[])
+    @patch("pod.video.utils.Theme.objects.filter", return_value=[])
+    @patch("pod.video.utils.Category.objects.filter", return_value=[])
+    def test_get_video_data(
+            self,
+            mock_category,
+            mock_theme,
+            mock_discipline,
+            mock_comment,
+            mock_playlist,
+            mock_channel,
+    ):
+        """Test all metadata returned by get_video_data."""
+
+        # Favorites
+        favorites = MagicMock()
+        favorites.filter.return_value.distinct.return_value = [
+            "favorite1",
+            "favorite2",
+        ]
+        mock_playlist.return_value = favorites
+
+        result = self.metadata.get_video_data(self.video)
+
+        # Basic information
+        self.assertEqual(result["id"], 123)
+        self.assertEqual(result["title"], "Test video")
+        self.assertEqual(result["view_count"], 1500)
+        self.assertEqual(result["view_count_year"], 500)
+
+        # Video status
+        self.assertFalse(result["is_draft"])
+        self.assertFalse(result["is_restricted"])
+
+        # Dates
+        self.assertEqual(result["days_on_platform"], 10)
+        self.assertIsNone(result["date_delete"])
+
+        # Description and duration
+        self.assertEqual(result["description"], "Description de test")
+        self.assertEqual(result["duration"], 3600)
+
+        # Relations
+        self.assertEqual(result["channels"], [])
+        self.assertEqual(result["disciplines"], [])
+        self.assertEqual(result["themes"], [])
+        self.assertEqual(result["categories"], [])
+
+        # Favorites and comments
+        self.assertEqual(result["nb_fav"], 2)
+        self.assertEqual(result["nb_comment"], 0)
+
+        # Type and owners
+        self.assertEqual(result["type"], "VIDEO")
+        self.assertEqual(result["owner"], "test_user")
+        self.assertEqual(
+            result["additional_owners"],
+            ["owner2", "owner3"],
+        )
+
+        # Check method calls
+        self.video.get_viewcount.assert_any_call()
+        self.video.get_viewcount.assert_any_call(365)
+
+        mock_channel.assert_called_once_with(video=self.video)
+        mock_comment.assert_called_once_with(video=self.video)
+        mock_discipline.assert_called_once_with(video=self.video)
+        mock_theme.assert_called_once_with(video=self.video)
+        mock_category.assert_called_once_with(video=self.video)
+
+        mock_playlist.assert_called_once_with(name__exact="Favorites")
