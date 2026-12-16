@@ -1369,6 +1369,11 @@ class MeetingInviteTestView(TestCase):
         self.assertTrue("form" in response.context)
         self.assertTrue("emails" in response.context["form"].fields)
         self.assertTrue(response.context["form"].errors)
+        # check invalid email after a leading separator, and separators only
+        for emails in (", test@univ", ", ;"):
+            response = self.client.post(url, {"emails": emails})
+            self.assertEqual(response.status_code, 200)
+            self.assertTrue(response.context["form"].errors)
         msg = "--->  test_meeting_invite_post_request"
         msg += "of MeetingInviteTestView: OK!"
         print(msg)
