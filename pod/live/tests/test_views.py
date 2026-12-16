@@ -498,6 +498,14 @@ class LiveViewsTestCase(TestCase):
         )
         self.assertEqual(timezone.timedelta(hours=1), delta)
 
+        # The form takes the end time on the start date, so every event below must
+        # stay within one day. Move event1 away from "now" to tomorrow 10:00-11:00,
+        # otherwise the test fails when it runs shortly before or after midnight.
+        tomorrow = timezone.localtime() + timezone.timedelta(days=1)
+        e.start_date = tomorrow.replace(hour=10, minute=0, second=0, microsecond=0)
+        e.end_date = e.start_date + timezone.timedelta(hours=1)
+        Event.objects.filter(id=e.id).update(start_date=e.start_date, end_date=e.end_date)
+
         print("  --->  test_crossing_events with end_time")
         self.user = User.objects.get(username="pod")
         ag2 = AccessGroup.objects.get(code_name="employee")
@@ -523,8 +531,8 @@ class LiveViewsTestCase(TestCase):
 
         # event in the past
         data = {}
-        sd = e.start_date - timezone.timedelta(hours=2)
-        ed = e.start_date - timezone.timedelta(hours=1)
+        sd = e.start_date - timezone.timedelta(days=2)
+        ed = sd + timezone.timedelta(hours=1)
         data["title"] = "my multi days event"
         data["broadcaster"] = 1  # Broadcaster.objects.get(id=1)
         data["type"] = 1  # Type.objects.get(id=1)
@@ -671,8 +679,8 @@ class LiveViewsTestCase(TestCase):
 
         # event in the past
         data = {}
-        sd = e.start_date - timezone.timedelta(hours=2)
-        ed = e.start_date - timezone.timedelta(hours=1)
+        sd = e.start_date - timezone.timedelta(days=2)
+        ed = sd + timezone.timedelta(hours=1)
         data["title"] = "my multi days event"
         data["broadcaster"] = 1  # Broadcaster.objects.get(id=1)
         data["type"] = 1  # Type.objects.get(id=1)
