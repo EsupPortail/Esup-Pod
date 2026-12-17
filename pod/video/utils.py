@@ -7,7 +7,7 @@ import logging
 import os
 import re
 import shutil
-from datetime import date
+from datetime import date, datetime
 from math import ceil
 
 from defusedxml import minidom
@@ -23,8 +23,12 @@ from django.urls import reverse
 from django.utils.text import slugify
 from django.utils.translation import gettext_lazy as _
 
-from pod.video.models import Category, Discipline, Type, Video, VideoToDelete
+from pod.playlist.models import Playlist
+from pod.video.models import Category, Discipline, Type, Video, VideoToDelete, Channel, Comment, Theme
 from pod.video_encode_transcript.models import EncodingAudio, EncodingVideo, PlaylistVideo
+
+from ftplib import FTP
+from pathlib import Path
 
 logger = logging.getLogger(__name__)
 User = get_user_model()
@@ -908,3 +912,104 @@ def archive_and_get_link(slug, sub_fold="tmp"):
     # remove old temp folder
     shutil.rmtree(media_package_dir)
     return vid, "%s%s/%s.zip" % (media_url, sub_fold, safe_slug)
+
+
+def upload_zip_to_ftp(file_path: str, ftp_host: str, ftp_user: str,
+                      ftp_password: str, remote_dir: str = "/") -> None:
+    """
+    Send a file to a FTP server.
+
+    :param file_path: Zip File local Path
+    :param ftp_host: FTP Host address
+    :param ftp_user: FTP user
+    :param ftp_password: FTP password
+    :param remote_dir: Remote directory
+    """
+
+    file_path = Path(file_path)
+
+    if not file_path.exists():
+        raise FileNotFoundError(f"Can't find the file : {file_path}")
+
+    if file_path.suffix.lower() != ".zip":
+        raise ValueError("The file must be a ZIP file")
+
+    with FTP(ftp_host) as ftp:
+        ftp.login(ftp_user, ftp_password)
+        ftp.cwd(remote_dir)
+
+        with file_path.open("rb") as file:
+            ftp.storbinary(
+                f"STORE {file_path.name}",
+                file
+            )
+
+
+class VideoMetadatas:
+    """Collect data for a specific video"""
+    def get_video_data(self, vid):
+        """Collect the video features required by the respite calculation model."""
+        video_data = {}
+
+        video_data["id"] = vid.id
+        video_data["title"] = vid.title
+        video_data["view_count"] = vid.get_viewcount()
+        video_data["view_count_year"] = vid.get_viewcount(365)
+        video_data["is_draft"] = vid.is_draft
+        video_data["is_restricted"] = vid.is_restricted
+
+        today = datetime.now()
+        diff = today - datetime(
+            vid.date_added.year,
+            vid.date_added.month,
+            vid.date_added.day,
+            vid.date_added.hour,
+            vid.date_added.minute,
+            vid.date_added.second,
+        )
+        video_data["date_added"] = datetime(
+            vid.date_added.year,
+            vid.date_added.month,
+            vid.date_added.day,
+            vid.date_added.hour,
+            vid.date_added.minute,
+            vid.date_added.second,
+        )
+        video_data["days_on_platform"] = diff.days
+        video_data["date_delete"] = vid.date_delete
+        video_data["description"] = vid.description
+
+        # Channels containing vid
+        video_data["channels"] = list(Channel.objects.filter(video=vid))
+
+        # Number of favorites containing vid
+        favorites = Playlist.objects.filter(name__exact="Favorites")
+        favorites_with_vid = favorites.filter(playlistcontent__video=vid).distinct()
+        video_data["nb_fav"] = len(favorites_with_vid)
+
+        # Number of comments on vid
+        vid_comments = Comment.objects.filter(video=vid)
+        video_data["nb_comment"] = len(vid_comments)
+
+        # Video duration
+        video_data["duration"] = vid.duration
+
+        # Video Disciplines
+        video_data["disciplines"] = list(Discipline.objects.filter(video=vid))
+
+        # Video type
+        video_data["type"] = vid.type
+
+        # Video Theme
+        video_data["themes"] = list(Theme.objects.filter(video=vid))
+
+        # Video Owner
+        video_data["owner"] = vid.owner.username
+
+        # Video Owner Additionnal
+        video_data["additional_owners"] = list(vid.additional_owners.all())
+
+        # Categories
+        video_data["categories"] = list(Category.objects.filter(video=vid))
+
+        return video_data
