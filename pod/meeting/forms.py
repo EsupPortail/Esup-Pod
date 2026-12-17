@@ -708,15 +708,13 @@ class EmailsListField(CharField):
         super(EmailsListField, self).clean(value)
 
         emails = re.compile(r"[^\w\.\-\+@_]+").split(value)
+        emails = [email for email in emails if email != ""]
 
         if not emails:
             raise ValidationError(_("Enter at least one e-mail address."))
 
         for email in emails:
-            if email != "":
-                validate_email(email)
-            else:
-                emails.remove(email)
+            validate_email(email)
 
         return emails
 
